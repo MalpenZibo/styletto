@@ -135,7 +135,8 @@ pub enum Glyph {
 /// A state off the scale takes its own icon in place of the set's, or of
 /// the ring: a battery charging (`Icon::BatteryCharging`, with
 /// `Level::Good`), a volume muted (`Icon::VolumeOff`), a Wi-Fi off
-/// (`Icon::WifiOff`).
+/// (`Icon::WifiOff`). These are drawn the set's size; another icon given
+/// may be drawn a little larger or smaller (see the README's Icons).
 ///
 /// With an empty set, no ring and no icon given it draws no glyph: the
 /// percentage alone if asked, else nothing.
@@ -227,6 +228,19 @@ mod tests {
         // Below the first start, or not a number, the first.
         assert_eq!(Levels::WIFI.icon(-5.0), Some(Icon::WifiZero));
         assert_eq!(Levels::WIFI.icon(f32::NAN), Some(Icon::WifiZero));
+    }
+
+    #[test]
+    fn a_sets_icons_are_drawn_one_size() {
+        // Its icons swap as the value changes: they keep one optical factor.
+        for Levels(steps) in [Levels::BATTERY, Levels::VOLUME, Levels::WIFI] {
+            let first = steps[0].1.optical();
+            assert!(steps.iter().all(|&(_, icon)| icon.optical() == first));
+        }
+        // With the states off the scale that take a set's place.
+        assert_eq!(Icon::BatteryCharging.optical(), Icon::BatteryFull.optical());
+        assert_eq!(Icon::VolumeOff.optical(), Icon::Volume.optical());
+        assert_eq!(Icon::WifiOff.optical(), Icon::Wifi.optical());
     }
 
     #[test]
