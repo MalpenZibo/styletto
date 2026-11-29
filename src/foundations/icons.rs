@@ -9,9 +9,14 @@ use crate::foundations::motion;
 use crate::foundations::tokens::{self, IconSize, TileSize, tile};
 use crate::foundations::typography::Typeset;
 
-/// Declares [`Icon`] from its variants and the Lucide file each draws.
+/// Declares [`Icon`] from its variants, the Lucide file each draws and,
+/// for a glyph as wide as the grid and low, the optical factor it is drawn
+/// larger by (`@ WIDE` or `@ WIDEST`; `tools/optical.sh` measures a file
+/// and says which).
 macro_rules! icons {
-    ($($name:ident => $file:literal,)*) => {
+    (@factor) => { 1.0 };
+    (@factor $factor:ident) => { $factor };
+    ($($name:ident => $file:literal $(@ $factor:ident)?,)*) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum Icon {
             $($name,)*
@@ -25,6 +30,18 @@ macro_rules! icons {
                     $(Icon::$name => include_str!(concat!("../../icons/", $file, ".svg")),)*
                 }
             }
+
+            /// How much larger than its box it is drawn: an optical
+            /// correction for the glyphs as wide as Lucide's live area and
+            /// low, which read a size smaller than the rest in a row. A
+            /// battery is 22 by 14 of the 24 grid, Wi-Fi 22 by 17, a
+            /// microphone 16 by 22. A family keeps one factor, so a level's
+            /// icons don't change size as it changes.
+            fn optical(self) -> f32 {
+                match self {
+                    $(Icon::$name => icons!(@factor $($factor)?),)*
+                }
+            }
         }
     };
 }
@@ -33,12 +50,12 @@ icons! {
     ArrowDown => "arrow-down",
     ArrowRight => "arrow-right",
     ArrowUp => "arrow-up",
-    Battery => "battery",
-    BatteryCharging => "battery-charging",
-    BatteryFull => "battery-full",
-    BatteryLow => "battery-low",
-    BatteryMedium => "battery-medium",
-    BatteryWarning => "battery-warning",
+    Battery => "battery" @ WIDEST,
+    BatteryCharging => "battery-charging" @ WIDEST,
+    BatteryFull => "battery-full" @ WIDEST,
+    BatteryLow => "battery-low" @ WIDEST,
+    BatteryMedium => "battery-medium" @ WIDEST,
+    BatteryWarning => "battery-warning" @ WIDEST,
     Bell => "bell",
     BellOff => "bell-off",
     Bluetooth => "bluetooth",
@@ -48,7 +65,7 @@ icons! {
     Cable => "cable",
     Calculator => "calculator",
     Calendar => "calendar",
-    Camera => "video",
+    Camera => "video" @ WIDEST,
     CapsLock => "arrow-big-up-dash",
     Check => "check",
     ChevronDown => "chevron-down",
@@ -56,7 +73,7 @@ icons! {
     ChevronRight => "chevron-right",
     ChevronUp => "chevron-up",
     Clipboard => "clipboard",
-    Cloud => "cloud",
+    Cloud => "cloud" @ WIDE,
     CloudDrizzle => "cloud-drizzle",
     CloudFog => "cloud-fog",
     CloudLightning => "cloud-lightning",
@@ -68,25 +85,25 @@ icons! {
     Cpu => "cpu",
     Download => "download",
     Droplet => "droplet",
-    EthernetPort => "ethernet-port",
-    Eye => "eye",
+    EthernetPort => "ethernet-port" @ WIDE,
+    Eye => "eye" @ WIDE,
     EyeOff => "eye-off",
     File => "file",
     Fingerprint => "fingerprint",
     Folder => "folder",
-    Gamepad => "gamepad",
-    Gauge => "gauge",
+    Gamepad => "gamepad" @ WIDEST,
+    Gauge => "gauge" @ WIDE,
     Globe => "globe",
     Grid => "layout-grid",
-    HardDrive => "hard-drive",
+    HardDrive => "hard-drive" @ WIDE,
     Headphones => "headphones",
     Headset => "headset",
     Image => "image",
-    Keyboard => "keyboard",
+    Keyboard => "keyboard" @ WIDE,
     Leaf => "leaf",
     Lock => "lock",
     LogOut => "log-out",
-    MemoryStick => "memory-stick",
+    MemoryStick => "memory-stick" @ WIDEST,
     Mic => "mic",
     MicOff => "mic-off",
     Minus => "minus",
@@ -104,8 +121,8 @@ icons! {
     Search => "search",
     Settings => "settings-2",
     Shield => "shield",
-    SkipBack => "skip-back",
-    SkipForward => "skip-forward",
+    SkipBack => "skip-back" @ WIDE,
+    SkipForward => "skip-forward" @ WIDE,
     Snowflake => "snowflake",
     Speaker => "speaker",
     Sun => "sun",
@@ -113,27 +130,27 @@ icons! {
     Tv => "tv",
     Usb => "usb",
     User => "user-round",
-    Volume => "volume-2",
-    VolumeLow => "volume-1",
-    VolumeOff => "volume-x",
-    VolumeZero => "volume",
+    Volume => "volume-2" @ WIDE,
+    VolumeLow => "volume-1" @ WIDE,
+    VolumeOff => "volume-x" @ WIDE,
+    VolumeZero => "volume" @ WIDE,
     Vpn => "shield-lock",
-    Wifi => "wifi",
-    WifiHigh => "wifi-high",
-    WifiLow => "wifi-low",
-    WifiOff => "wifi-off",
-    WifiZero => "wifi-zero",
-    Wind => "wind",
+    Wifi => "wifi" @ WIDE,
+    WifiHigh => "wifi-high" @ WIDE,
+    WifiLow => "wifi-low" @ WIDE,
+    WifiOff => "wifi-off" @ WIDE,
+    WifiZero => "wifi-zero" @ WIDE,
+    Wind => "wind" @ WIDE,
     X => "x",
     Zap => "zap",
 }
 
-/// How much larger than its box a Wi-Fi or a volume icon is drawn
-/// ([`Icon`]'s optical correction). The factors are eighths and quarters:
-/// Guido rasterises an SVG at its scale rounded to a quarter, and a box of
-/// an even size moves by whole pixels.
+/// How much larger than its box a glyph as wide as the grid and 16 to 18
+/// high is drawn, as Wi-Fi ([`Icon`]'s optical correction). The factors are
+/// an eighth and a quarter: Guido rasterises an SVG at its scale rounded to
+/// a quarter, and a box of an even size moves by whole pixels.
 const WIDE: f32 = 1.125;
-/// How much larger a battery is drawn, the widest and lowest of them.
+/// How much larger one 15 high or lower is drawn, as a battery.
 const WIDEST: f32 = 1.25;
 
 impl Icon {
@@ -159,33 +176,6 @@ impl Icon {
             .map(|line| line.replacen("<path ", &faint, 1) + "\n")
             .collect();
         own.replacen("</svg>", &(lacked + "</svg>"), 1)
-    }
-
-    /// How much larger than its box it is drawn: an optical correction for
-    /// the status icons as wide as Lucide's live area, which leaves them
-    /// less height than the rest. A battery is 22 by 14 of the 24 grid, Wi-Fi
-    /// and a speaker with its waves 22 by about 17, a microphone 16 by 22:
-    /// in a row of icons the wide ones read a size smaller. A family keeps
-    /// one factor, so a level's icons don't change size as it changes.
-    fn optical(self) -> f32 {
-        match self {
-            Icon::Wifi
-            | Icon::WifiHigh
-            | Icon::WifiLow
-            | Icon::WifiZero
-            | Icon::WifiOff
-            | Icon::Volume
-            | Icon::VolumeLow
-            | Icon::VolumeZero
-            | Icon::VolumeOff => WIDE,
-            Icon::Battery
-            | Icon::BatteryCharging
-            | Icon::BatteryFull
-            | Icon::BatteryLow
-            | Icon::BatteryMedium
-            | Icon::BatteryWarning => WIDEST,
-            _ => 1.0,
-        }
     }
 
     /// The SVG handed to Guido: [`drawn`](Self::drawn), white so a tint

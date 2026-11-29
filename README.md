@@ -419,16 +419,25 @@ back.
 [Lucide](https://lucide.dev) icons, the unmodified SVG files of
 `lucide-static` 1.61.0 in [`icons/`](icons), under Lucide's licence. To add
 one, copy its file there and add a line to the `icons!` table in
-`src/foundations/icons.rs`. The SVG is read as it is, with one exception:
-`WifiZero`, `WifiLow` and `WifiHigh`, which leave `wifi`'s outer arcs out,
-are drawn with those arcs at `opacity::UNREACHED` of their ink, so a weak
-signal fills the same box as a full one wherever it is drawn. The wide
-glyphs, which Lucide's grid leaves lower than the rest, are drawn larger
-than their box about its centre, their stroke thinned to match: Wi-Fi and
-the volume icons by 1.125, the batteries by 1.25, so a row of icons looks
-even; the box, the layout and the pointer's target stay as they were. The
-module also draws spinners, initials, pictures and artwork; the island and its
-satellites are in `primitives`.
+`src/foundations/icons.rs`, with the optical factor `tools/optical.sh`
+gives it, if any.
+
+The SVG is read as it is, with two exceptions:
+
+- `WifiZero`, `WifiLow` and `WifiHigh`, which leave `wifi`'s outer arcs
+  out, are drawn with those arcs at `opacity::UNREACHED` of their ink, so a
+  weak signal fills the same box as a full one wherever it is drawn.
+- A glyph as wide as Lucide's grid and low reads a size smaller than the
+  rest in a row, as a battery (22 by 14 of the 24 grid) beside a
+  microphone (16 by 22). It is drawn larger than its box about its centre,
+  its stroke thinned to match: by 1.25 (`@ WIDEST`) at 15 high or lower, as
+  the batteries, a camera or a gamepad, by 1.125 (`@ WIDE`) at 16 to 18, as
+  Wi-Fi, the volume icons, a cloud or a keyboard. A family keeps one
+  factor, so a level's icons don't change size with it. The box, the
+  layout and the pointer's target stay as they were.
+
+The module also draws spinners, initials, pictures and artwork; the island
+and its satellites are in `primitives`.
 
 ## Components
 
