@@ -59,13 +59,18 @@ pub(crate) fn tipped(base: Container, anchor: WidgetRef, text: Signal<String>) -
             open.set(Some(popup));
         }
     };
-    // Gone, and whatever was about to open with it.
+    // Gone, and whatever was about to open with it; whether one showed.
+    let close = move || {
+        cancel();
+        open.take().map(|popup| popup.close()).is_some()
+    };
+    // Gone as the pointer leaves: the next one opens at once for a moment.
+    // Put away by a press or an emptied text, it doesn't: a menu the press
+    // opened would have a neighbour's tooltip pop up beside it.
     let hide = {
-        let open = open.clone();
+        let close = close.clone();
         move || {
-            cancel();
-            if let Some(popup) = open.take() {
-                popup.close();
+            if close() {
                 closed();
             }
         }
@@ -74,12 +79,10 @@ pub(crate) fn tipped(base: Container, anchor: WidgetRef, text: Signal<String>) -
     // A text emptied while it shows takes it away.
     let empty = create_memo(move || text.with(String::is_empty));
     create_effect({
-        let open = open.clone();
+        let close = close.clone();
         move || {
-            if empty.get()
-                && let Some(popup) = open.take()
-            {
-                popup.close();
+            if empty.get() {
+                close();
             }
         }
     });
@@ -100,15 +103,9 @@ pub(crate) fn tipped(base: Container, anchor: WidgetRef, text: Signal<String>) -
     // A press puts it away without taking the press, which goes on to the
     // anchor; the menu it opens, as a bar's icon often does, isn't covered.
     // It shows again only once the pointer has left and come back.
-    let pressed = {
-        let open = open.clone();
-        move |_: f32, _: f32| {
-            cancel();
-            if let Some(popup) = open.take() {
-                popup.close();
-            }
-            EventResponse::Ignored
-        }
+    let pressed = move |_: f32, _: f32| {
+        close();
+        EventResponse::Ignored
     };
     base.on_hover(move |inside| if inside { enter() } else { hide() })
         .on_mouse_down_capture(pressed)

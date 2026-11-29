@@ -478,6 +478,13 @@ mod tests {
     }
 
     impl Clock {
+        fn new() -> Self {
+            Clock {
+                start: Instant::now(),
+                now: 0,
+            }
+        }
+
         /// Steps `m` frame by frame to `ms`, and gives that moment.
         fn to(&mut self, m: &mut Mounted<()>, ms: u64) -> Instant {
             while self.now < ms {
@@ -506,10 +513,7 @@ mod tests {
                 .child(tooltip("A second, longer tooltip").child(anchor()));
             (row, first)
         })?;
-        let clock = Clock {
-            start: Instant::now(),
-            now: 0,
-        };
+        let clock = Clock::new();
         Some((m, clock, first))
     }
 
@@ -553,7 +557,7 @@ mod tests {
         assert_eq!(second.len(), 1);
         assert_ne!(second[0].0, first[0].0);
         assert!(second[0].1.0 > first[0].1.0, "{first:?} {second:?}");
-        // Wider than the window it is opened from: measured whole.
+        // Wider than the window it is opened from: sized to the whole bubble.
         assert!(second[0].1.0 > 120.0, "{second:?}");
 
         // Off both for longer than the skip, then back: the delay again.
@@ -577,10 +581,7 @@ mod tests {
         }) else {
             return;
         };
-        let mut clock = Clock {
-            start: Instant::now(),
-            now: 0,
-        };
+        let mut clock = Clock::new();
         let open = TOOLTIP_DELAY_MS + 100;
 
         clock.point(&mut m, 10.0, 0);
