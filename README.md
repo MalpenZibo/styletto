@@ -154,8 +154,9 @@ keeps 3:1, as an accent set near the text's colour: a faint selection
 beats none),
 `STACKED` 0.6 (a share of `surface`'s alpha, for the edge below a folded
 group of notifications), `HALO` 0.5 (a share of the glow's alpha, for the
-island's halo); `glow::SMALL` 4, `MEDIUM` 8, `LARGE` 16 (the island's
-halo); `scrollbar::WIDTH` 4, `HOVER_WIDTH` 8, `MARGIN` 2,
+island's halo), `UNREACHED` 0.25 (the arcs a Wi-Fi signal lacks);
+`glow::SMALL` 4, `MEDIUM` 8, `LARGE` 16 (the island's halo);
+`scrollbar::WIDTH` 4, `HOVER_WIDTH` 8, `MARGIN` 2,
 `MIN_HANDLE` 24, the same in every density; `indicator::DOT` 8 (a page
 indicator's dot, the gap between two, and the least a badge's dot shrinks
 to) and `CURRENT` 24 (the current
@@ -495,10 +496,13 @@ at: `Levels::BATTERY` rounds its bars up, a bar staying while there is
 charge in its third: empty below 15%, one bar from 15%, two past a third,
 three past two thirds, so one bar and the empty one fall where a battery is
 a warning and an alert; `Levels::WIFI` takes the nearest number of arcs,
-none below 17%, then one, two and three from 17, 50 and 83%; `Levels::VOLUME` has no waves below 1%, one from 1% and two from 50%. With
-`glyph(Glyph::Ring)` a ring filled to the value, full from 100%, stands in
-the icon's place, in its box and ink, beside the same figure. A state off
-the scale takes its own icon in place of the set's, or of the ring:
+none below 17%, then one, two and three from 17, 50 and 83%, the arcs it
+lacks drawn faint under them (`opacity::UNREACHED`), so every level fills
+the same box; `Levels::VOLUME` has no waves below 1%, one from 1% and two
+from 50%. With `glyph(Glyph::Ring)` a ring filled to the value, full from
+100%, stands in the icon's place, in its box and ink, beside the same
+figure. A state off the scale takes its own icon in place of the set's, or
+of the ring:
 
 ```rust
 use styletto::Icon;

@@ -274,6 +274,9 @@ pub mod opacity {
     /// band over a field is hard to tell from the field; every preset keeps
     /// 3:1 at 0.26 or more.
     pub const SELECTION_MIN: f32 = 0.2;
+    /// The part of a level's icon its value hasn't reached: a Wi-Fi
+    /// signal's outer arcs, under the ones it has.
+    pub const UNREACHED: f32 = 0.25;
 }
 
 /// How far a glow spreads around what it lights.

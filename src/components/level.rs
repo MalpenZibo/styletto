@@ -8,6 +8,7 @@ use guido::prelude::*;
 use crate::components::progress::ring_arc;
 use crate::foundations::control::Size;
 use crate::foundations::icons::{self, Icon};
+use crate::foundations::tokens::opacity;
 use crate::primitives::layout::centered_row;
 use crate::primitives::text::figure_text;
 use crate::theme::palette::Hue;
@@ -137,6 +138,10 @@ pub enum Glyph {
 /// `Level::Good`), a volume muted (`Icon::VolumeOff`), a Wi-Fi off
 /// (`Icon::WifiOff`).
 ///
+/// A Wi-Fi signal below full, whose icon leaves its outer arcs out, is
+/// drawn over the whole Wi-Fi glyph at [`opacity::UNREACHED`] of its ink,
+/// so every level fills the same box; the set's icon or one given alike.
+///
 /// With an empty set, no ring and no icon given it draws no glyph: the
 /// percentage alone if asked, else nothing.
 #[component]
@@ -171,7 +176,17 @@ pub fn level_indicator(
                 let fill = move || value.get() / 100.0;
                 Some(container().child(ring_arc(fill, ink, size.icon_step())))
             } else {
-                kind.get().map(|kind| icons::icon(kind, size.icon(), ink))
+                kind.get().map(|kind| match whole(kind) {
+                    // The whole glyph, faint, under one that leaves parts of
+                    // its shape out, so every level fills the same box.
+                    Some(whole) => container()
+                        .layout(ZStack::new())
+                        .child(icons::icon(whole, size.icon(), move || {
+                            ink().scale_alpha(opacity::UNREACHED)
+                        }))
+                        .child(icons::icon(kind, size.icon(), ink)),
+                    None => icons::icon(kind, size.icon(), ink),
+                })
             }
         })
         .child(move || {
@@ -183,6 +198,17 @@ pub fn level_indicator(
                 )
             })
         })
+}
+
+/// The whole glyph `icon` draws a part of, for the icons that show a level
+/// by leaving parts of their shape out: a Wi-Fi signal's lower levels drop
+/// its outer arcs, from Lucide's same frame. A battery's or a volume's keep
+/// their outline, so they need none.
+fn whole(icon: Icon) -> Option<Icon> {
+    match icon {
+        Icon::WifiZero | Icon::WifiLow | Icon::WifiHigh => Some(Icon::Wifi),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -227,6 +253,16 @@ mod tests {
         // Below the first start, or not a number, the first.
         assert_eq!(Levels::WIFI.icon(-5.0), Some(Icon::WifiZero));
         assert_eq!(Levels::WIFI.icon(f32::NAN), Some(Icon::WifiZero));
+    }
+
+    #[test]
+    fn only_a_partial_signal_takes_its_whole_glyph() {
+        for icon in [Icon::WifiZero, Icon::WifiLow, Icon::WifiHigh] {
+            assert_eq!(whole(icon), Some(Icon::Wifi));
+        }
+        for icon in [Icon::Wifi, Icon::WifiOff, Icon::BatteryLow, Icon::VolumeLow] {
+            assert_eq!(whole(icon), None);
+        }
     }
 
     #[test]
