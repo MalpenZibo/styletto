@@ -596,6 +596,12 @@ mod tests {
         // Resting on it still, it doesn't come back.
         clock.to(&mut m, open + 64 + TOOLTIP_DELAY_MS + 100);
         assert!(m.popups().is_empty());
+        // Once the pointer has left and come back, it does.
+        let back = open + 64 + TOOLTIP_DELAY_MS + 200;
+        clock.point(&mut m, 150.0, back);
+        clock.point(&mut m, 10.0, back + 16);
+        clock.to(&mut m, back + 16 + TOOLTIP_DELAY_MS + 100);
+        assert_eq!(m.popups().len(), 1);
     }
 
     #[test]

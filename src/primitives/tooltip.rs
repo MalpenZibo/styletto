@@ -21,7 +21,8 @@ static COOLING: GlobalSignal<Option<TimerHandle>> = GlobalSignal::new(|| None);
 
 /// `base`, which `anchor` measures, with a
 /// [`tooltip`](crate::components::tooltip::tooltip) of `text`: empty, none
-/// opens. It takes `base`'s hover callback, so `base` must have none.
+/// opens. It takes `base`'s hover callback and its mouse-down capture, so
+/// `base` must have neither.
 pub(crate) fn tipped(base: Container, anchor: WidgetRef, text: Signal<String>) -> Container {
     let surface = use_context::<SurfaceHandle>().map(|surface| surface.id());
     // The popup's tree is its own: it takes this one's look along.
@@ -60,13 +61,16 @@ pub(crate) fn tipped(base: Container, anchor: WidgetRef, text: Signal<String>) -
         }
     };
     // Gone, and whatever was about to open with it; whether one showed.
-    let close = move || {
-        cancel();
-        open.take().map(|popup| popup.close()).is_some()
+    let close = {
+        let open = open.clone();
+        move || {
+            cancel();
+            open.take().map(|popup| popup.close()).is_some()
+        }
     };
     // Gone as the pointer leaves: the next one opens at once for a moment.
-    // Put away by a press or an emptied text, it doesn't: a menu the press
-    // opened would have a neighbour's tooltip pop up beside it.
+    // Put away by a press, it doesn't: a menu the press opened would have a
+    // neighbour's tooltip pop up beside it.
     let hide = {
         let close = close.clone();
         move || {
@@ -76,13 +80,17 @@ pub(crate) fn tipped(base: Container, anchor: WidgetRef, text: Signal<String>) -
         }
     };
     on_cleanup(hide.clone());
-    // A text emptied while it shows takes it away.
+    // A text emptied while it shows takes it away. One still to open is
+    // left to `show`, which looks again: an empty text for a moment, as a
+    // marquee's while it is laid out, doesn't cancel it.
     let empty = create_memo(move || text.with(String::is_empty));
     create_effect({
-        let close = close.clone();
+        let open = open.clone();
         move || {
-            if empty.get() {
-                close();
+            if empty.get()
+                && let Some(popup) = open.take()
+            {
+                popup.close();
             }
         }
     });
