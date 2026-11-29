@@ -478,6 +478,13 @@ mod tests {
     }
 
     impl Clock {
+        fn new() -> Self {
+            Clock {
+                start: Instant::now(),
+                now: 0,
+            }
+        }
+
         /// Steps `m` frame by frame to `ms`, and gives that moment.
         fn to(&mut self, m: &mut Mounted<()>, ms: u64) -> Instant {
             while self.now < ms {
@@ -506,10 +513,7 @@ mod tests {
                 .child(tooltip("A second, longer tooltip").child(anchor()));
             (row, first)
         })?;
-        let clock = Clock {
-            start: Instant::now(),
-            now: 0,
-        };
+        let clock = Clock::new();
         Some((m, clock, first))
     }
 
@@ -553,7 +557,7 @@ mod tests {
         assert_eq!(second.len(), 1);
         assert_ne!(second[0].0, first[0].0);
         assert!(second[0].1.0 > first[0].1.0, "{first:?} {second:?}");
-        // Wider than the window it is opened from: measured whole.
+        // Wider than the window it is opened from: sized to the whole bubble.
         assert!(second[0].1.0 > 120.0, "{second:?}");
 
         // Off both for longer than the skip, then back: the delay again.
@@ -564,7 +568,44 @@ mod tests {
     }
 
     #[test]
-    fn a_tooltip_whose_text_changes_opens_again_at_its_width() {
+    fn a_press_puts_a_tooltip_away_and_still_reaches_the_anchor() {
+        let clicks = std::rc::Rc::new(std::cell::Cell::new(0));
+        let counted = clicks.clone();
+        let Some((mut m, ())) = Mounted::<()>::new(move |_| {
+            let counted = counted.clone();
+            let anchor = container()
+                .width(40.0)
+                .height(20.0)
+                .on_click(move || counted.set(counted.get() + 1));
+            (container().child(tooltip("Pressed").child(anchor)), ())
+        }) else {
+            return;
+        };
+        let mut clock = Clock::new();
+        let open = TOOLTIP_DELAY_MS + 100;
+
+        clock.point(&mut m, 10.0, 0);
+        clock.to(&mut m, open);
+        assert_eq!(m.popups().len(), 1);
+        let when = clock.to(&mut m, open + 16);
+        m.send_at(Event::mouse_down(10.0, 10.0, MouseButton::Left), when);
+        m.send_at(Event::mouse_up(10.0, 10.0, MouseButton::Left), when);
+        clock.to(&mut m, open + 64);
+        assert!(m.popups().is_empty());
+        assert_eq!(clicks.get(), 1, "the press still reached the anchor");
+        // Resting on it still, it doesn't come back.
+        clock.to(&mut m, open + 64 + TOOLTIP_DELAY_MS + 100);
+        assert!(m.popups().is_empty());
+        // Once the pointer has left and come back, it does.
+        let back = open + 64 + TOOLTIP_DELAY_MS + 200;
+        clock.point(&mut m, 150.0, back);
+        clock.point(&mut m, 10.0, back + 16);
+        clock.to(&mut m, back + 16 + TOOLTIP_DELAY_MS + 100);
+        assert_eq!(m.popups().len(), 1);
+    }
+
+    #[test]
+    fn a_tooltip_whose_text_changes_follows_its_width() {
         let Some((mut m, mut clock, first)) = mounted() else {
             return;
         };
@@ -580,6 +621,8 @@ mod tests {
         let after = m.popups();
         assert_eq!(after.len(), 1);
         assert!(after[0].1.0 > before[0].1.0, "{before:?} {after:?}");
+        // The same popup, grown with its text.
+        assert_eq!(after[0].0, before[0].0);
 
         // Empty: none.
         first.set(String::new());

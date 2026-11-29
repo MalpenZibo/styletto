@@ -451,7 +451,7 @@ The modules of `components`:
 | `toggle`, `slider`, `input` | a switch, a slider and a slider row (to 100%, or past it to a max; a wheel notch, or a touchpad swipe as long, moves it by a step, 5% unless set; the row's chevron to more can come and go with the app's state), text and password fields |
 | `list` | rows (a checked one marks the choice in use; one in a tag's `Tone`, as warning or danger, has its title, icon, hover and press in that hue), sections, empty states, page headers with a subtitle, pages that slide and a page indicator for where a flow of them stands, a list that scrolls past a height with the theme's scrollbar |
 | `tile` | quick-settings tiles, wide and small; a wide one keeps one height, a title or subtitle that doesn't fit cut and sliding to show its end (a `marquee`), and tiles side by side in a `Flex::row()` are as tall as the tallest |
-| `tooltip` | a short text that shows what its anchor says in full when the pointer rests on it, in an inverted bubble on a popup of its own (below its anchor, above at the screen's foot); it goes when the pointer leaves |
+| `tooltip` | a short text that shows what its anchor says in full when the pointer rests on it, in an inverted bubble on a popup of its own (below its anchor, above at the screen's foot); it goes when the pointer leaves or presses the main button, the press still reaching the anchor |
 | `tag` | read-only pills for a state, tinted by a `Tone` (neutral, accent, success, warning, danger), glowing if asked |
 | `badge` | dots, icon tiles |
 | `level` | `Level`, how a value stands, and its ink; the level indicator: the icon a value picks from a set, or a ring filled to it, its percentage beside it if asked |

@@ -673,7 +673,7 @@ dependencies = [
 [[package]]
 name = "guido"
 version = "0.13.0"
-source = "git+https://github.com/MalpenZibo/guido?branch=main#b9dccdaa6630589a7ca73c72f9e019a532c16cfc"
+source = "git+https://github.com/MalpenZibo/guido?branch=main#03397132a3a8cf10a6826e9512108995b6d1b448"
 dependencies = [
  "bitflags",
  "bytemuck",
@@ -702,7 +702,7 @@ dependencies = [
 [[package]]
 name = "guido-macros"
 version = "0.13.0"
-source = "git+https://github.com/MalpenZibo/guido?branch=main#b9dccdaa6630589a7ca73c72f9e019a532c16cfc"
+source = "git+https://github.com/MalpenZibo/guido?branch=main#03397132a3a8cf10a6826e9512108995b6d1b448"
 dependencies = [
  "proc-macro2",
  "quote",
