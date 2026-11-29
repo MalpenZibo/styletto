@@ -36,6 +36,16 @@ pub const PRESS_SCALE_WIDE: f32 = 0.97;
 pub const PRESS_SCALE_INNER: f32 = 0.9;
 
 pub const HOVER_MS: f32 = 150.0;
+/// How fast a [`marquee`](crate::primitives::text::marquee) slides, in
+/// pixels a second: slow enough to read as it moves, as Android's 30.
+pub const MARQUEE_SPEED: f32 = 30.0;
+/// How long a marquee waits before it slides, and at its end before it
+/// slides back.
+pub const MARQUEE_PAUSE_MS: u64 = 1200;
+/// How many times a marquee slides to its end and back before it rests,
+/// as Android's three: enough to read a long label, not a loop that keeps
+/// drawing the eye.
+pub const MARQUEE_LAPS: u32 = 3;
 pub const COLOR_MS: f32 = 250.0;
 /// How long presses are ignored after a view appears.
 pub const ARM_MS: u64 = 450;

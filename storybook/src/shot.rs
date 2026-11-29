@@ -29,7 +29,11 @@ use crate::stories::story::{Control, Ctx};
 const USAGE: &str = "\
 usage: styletto-storybook shot --list
        styletto-storybook shot <Group/Story> <out.png> [--size WxH] [--scale S]
-           [--set \"Control=value\"]... [--select TEXT] [key=value]...
+           [--set \"Control=value\"]... [--select TEXT] [--at MS] [key=value]...
+
+--at MS takes the picture MS milliseconds of simulated time after the story
+is shown, to catch an animation part way (4000 unless given, when most
+have settled; a long text's marquee may still be sliding).
 
 --select types TEXT into the story's first field, which a Tab focuses, and
 selects it all; it fails where the field doesn't end up holding TEXT
@@ -82,6 +86,8 @@ struct Shot {
     controls: Vec<(String, String)>,
     /// Typed into the first field and selected, to show a selection.
     select: Option<String>,
+    /// The simulated time the picture is taken at.
+    at: Duration,
     appearance: Vec<(String, String)>,
     language: Language,
 }
@@ -108,6 +114,7 @@ fn parse(args: &[String]) -> Result<Shot, String> {
     let mut scale = 1.0;
     let mut controls = Vec::new();
     let mut select = None;
+    let mut at = SETTLE;
     let mut appearance = Vec::new();
     let mut language = Language::default();
     let mut args = args.iter();
@@ -142,6 +149,13 @@ fn parse(args: &[String]) -> Result<Shot, String> {
                 controls.push((name.trim().to_string(), to.trim().to_string()));
             }
             "--select" => select = Some(value("--select")?),
+            "--at" => {
+                let v = value("--at")?;
+                at = v
+                    .parse()
+                    .map(Duration::from_millis)
+                    .map_err(|_| format!("--at {v}: expected milliseconds"))?;
+            }
             flag if flag.starts_with("--") => {
                 return Err(format!("unknown flag {flag}\n\n{USAGE}"));
             }
@@ -172,6 +186,7 @@ fn parse(args: &[String]) -> Result<Shot, String> {
         scale,
         controls,
         select,
+        at,
         appearance,
         language,
     })
@@ -256,7 +271,7 @@ fn take(shot: &Shot, config: &UiConfig) -> Result<(), String> {
             .map_err(|why| format!("--select in {}/{}: {why}", story.group, story.name))?,
         None => start,
     };
-    settle(&mut h, start, SETTLE);
+    settle(&mut h, start, shot.at);
 
     let (width, height) = h.physical_size(id);
     let frame = h.read_frame(id);
