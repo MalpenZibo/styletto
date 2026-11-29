@@ -22,6 +22,8 @@ pub fn button(ctx: &Ctx) -> Container {
     let small = ctx.bool("Small", true);
     let active = ctx.bool("Active", false);
     let enabled = ctx.bool("Enabled", true);
+    // Spins in place of its content, keeping its size, and takes no press.
+    let busy = ctx.bool("Busy", false);
     let toggled = ctx.action_with::<bool>("on_toggle");
     let toggle = move |on: bool| {
         active.set(on);
@@ -45,6 +47,7 @@ pub fn button(ctx: &Ctx) -> Container {
             .size(if small.get() { Size::Sm } else { Size::Md })
             .active(active)
             .enabled(enabled)
+            .busy(busy)
             .on_toggle(toggle.clone());
         if shown != 2 {
             lock = lock.label(words);
@@ -149,6 +152,63 @@ mod tests {
         };
 
         assert_eq!(m.click(8.0, 8.0), [true]);
+    }
+
+    #[test]
+    fn a_busy_button_takes_no_press() {
+        let Some((mut m, busy)) = Mounted::<String>::new(|log| {
+            let busy = create_signal(true);
+            let (clicked, toggled) = (log.clone(), log);
+            let refresh = button()
+                .label("Refresh")
+                .icon(Icon::Refresh)
+                .busy(busy)
+                .on_click(move || clicked.borrow_mut().push("click".into()))
+                .on_toggle(move |on| toggled.borrow_mut().push(format!("toggle({on})")));
+            (container().child(refresh), busy)
+        }) else {
+            return;
+        };
+
+        assert!(m.click(8.0, 8.0).is_empty());
+        busy.set(false);
+        m.step();
+        assert_eq!(m.click(8.0, 8.0), ["click", "toggle(true)"]);
+    }
+
+    #[test]
+    fn a_busy_button_neither_lights_up_nor_gives() {
+        // A corner of the button, where its fill and its shrinking show.
+        let corner = |m: &Mounted<()>| {
+            (0..6)
+                .map(|i| m.pixel(11.0 + i as f32, 11.0 + i as f32))
+                .collect::<Vec<_>>()
+        };
+        for busy in [false, true] {
+            let Some((mut m, ())) = Mounted::<()>::new(move |_| {
+                let refresh = button()
+                    .label("Refresh")
+                    .size(Size::Md)
+                    .busy(busy)
+                    .on_click(|| {});
+                (container().padding(10.0).child(refresh), ())
+            }) else {
+                return;
+            };
+            let start = Instant::now();
+            let at = |ms: u64| start + Duration::from_millis(ms);
+            m.step_at(at(1000));
+            let rest = corner(&m);
+            m.send_at(Event::mouse_move(40.0, 25.0), at(1100));
+            m.step_at(at(1600));
+            let hovered = corner(&m);
+            m.send_at(Event::mouse_down(40.0, 25.0, MouseButton::Left), at(1700));
+            m.step_at(at(2100));
+            let pressed = corner(&m);
+            // An idle one lights up and gives; a busy one stays as it is.
+            assert_eq!(rest == hovered, busy, "hover, busy: {busy}");
+            assert_eq!(hovered == pressed, busy, "press, busy: {busy}");
+        }
     }
 
     /// Round icon buttons side by side, and boxes as big.

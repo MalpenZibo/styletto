@@ -4,10 +4,10 @@ use guido::prelude::*;
 
 use crate::components::button::{Fill, button};
 use crate::foundations::control::Size;
-use crate::foundations::icons::{Icon, spinning};
+use crate::foundations::icons::Icon;
 use crate::foundations::motion;
 use crate::foundations::tokens::radius;
-use crate::foundations::tokens::{icon as icon_box, opacity, size as space, stroke};
+use crate::foundations::tokens::{opacity, size as space, stroke};
 use crate::primitives::layout::centered_row;
 use crate::ui::look;
 
@@ -76,28 +76,12 @@ pub fn password_field(
     #[prop(callback)] on_submit: (),
     #[prop(children)] children: (),
 ) -> impl Widget {
-    let t = look();
-    let submit = container().child(move || {
-        if busy.get() {
-            container()
-                .width(Size::Sm.height())
-                .height(Size::Sm.height())
-                .layout(Flex::column().center())
-                .child(
-                    spinning(Icon::Refresh)
-                        .size(icon_box::SMALL)
-                        .color(t.color(|c| c.accent.text)),
-                )
-                .into_any()
-        } else {
-            button()
-                .icon(Icon::ChevronRight)
-                .size(Size::Sm)
-                .fill(Fill::Ghost)
-                .on_click(on_submit)
-                .into_any()
-        }
-    });
+    let submit = button()
+        .icon(Icon::ChevronRight)
+        .size(Size::Sm)
+        .fill(Fill::Ghost)
+        .busy(busy)
+        .on_click(on_submit);
     container()
         .width(fill())
         .opacity(

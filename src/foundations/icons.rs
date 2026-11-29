@@ -168,14 +168,17 @@ pub fn spinning(
     #[prop(default = tokens::icon::SMALL)] size: IconSize,
     color: Color,
 ) -> impl Widget {
-    let turn = Keyframes::new(900.0)
+    turning().child(self::icon(icon, size.get_untracked().px(), color))
+}
+
+/// A container turning about its centre, a turn each [`motion::SPIN_MS`],
+/// for as long as it shows.
+pub(crate) fn turning() -> Container {
+    let turn = Keyframes::new(motion::SPIN_MS)
         .at(0.0, 0.0)
         .at(1.0, 360.0)
         .repeat(Repeat::Forever);
-    container()
-        .pivot(Pivot::CENTER)
-        .rotate(0.0.timeline(turn))
-        .child(self::icon(icon, size.get_untracked().px(), color))
+    container().pivot(Pivot::CENTER).rotate(0.0.timeline(turn))
 }
 
 /// A name's first letter on a tile, for what has no icon.

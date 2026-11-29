@@ -36,6 +36,12 @@ pub const PRESS_SCALE_WIDE: f32 = 0.97;
 pub const PRESS_SCALE_INNER: f32 = 0.9;
 
 pub const HOVER_MS: f32 = 150.0;
+/// One turn of what spins while something runs: a
+/// [`spinning`](crate::foundations::icons::spinning) icon, a busy button's
+/// arc.
+pub const SPIN_MS: f32 = 900.0;
+/// How much of a turn a busy button's arc covers, as it spins.
+pub const SPIN_SWEEP: f32 = 0.25;
 /// How fast a [`marquee`](crate::primitives::text::marquee) slides, in
 /// pixels a second: slow enough to read as it moves, as Android's 30.
 pub const MARQUEE_SPEED: f32 = 30.0;

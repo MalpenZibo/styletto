@@ -2,6 +2,7 @@
 
 use guido::prelude::*;
 
+use crate::foundations::icons::turning;
 use crate::foundations::motion;
 use crate::foundations::tokens::radius;
 use crate::foundations::tokens::{IconSize, icon, size as space};
@@ -52,13 +53,25 @@ pub(crate) fn ring_arc<M1, M2>(
 ) -> guido::widgets::Arc {
     let value = value.into_signal();
     let fill = move || filled(value.get());
+    stroked(color, step)
+        .track(look().eased(|c| c.surface2))
+        .progress(fill.transition(motion::spring()))
+}
+
+/// An arc as a ring draws one: in the box of `step` and its stroke, round
+/// ends, in `color`.
+fn stroked<M>(color: impl IntoSignal<Color, M>, step: IconSize) -> guido::widgets::Arc {
     arc()
         .size(step.base())
         .stroke(step.base_stroke())
         .caps(Cap::Round)
-        .track(look().eased(|c| c.surface2))
         .color(motion::eased_color(color))
-        .progress(fill.transition(motion::spring()))
+}
+
+/// What spins in a busy button: a part of a ring in the box of `step`, as
+/// a [`ring`] is drawn, with no track, turning.
+pub(crate) fn busy_arc<M>(color: impl IntoSignal<Color, M>, step: IconSize) -> Container {
+    turning().child(stroked(color, step).progress(motion::SPIN_SWEEP))
 }
 
 /// How much of a ring `value` fills: from 0 to 1, none where it is not a
