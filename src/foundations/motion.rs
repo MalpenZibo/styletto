@@ -42,6 +42,12 @@ pub const HOVER_MS: f32 = 150.0;
 pub const SPIN_MS: f32 = 900.0;
 /// How much of a turn a busy button's arc covers, as it spins.
 pub const SPIN_SWEEP: f32 = 0.25;
+/// How long the pointer rests on something before its
+/// [`tooltip`](crate::components::tooltip::tooltip) shows, as GTK's.
+pub const TOOLTIP_DELAY_MS: u64 = 500;
+/// How long after a tooltip closes the next one shows at once, without the
+/// delay: a pointer run along a bar reads each icon in turn.
+pub const TOOLTIP_SKIP_MS: u64 = 300;
 /// How fast a [`marquee`](crate::primitives::text::marquee) slides, in
 /// pixels a second: slow enough to read as it moves, as Android's 30.
 pub const MARQUEE_SPEED: f32 = 30.0;

@@ -72,7 +72,7 @@ impl Bench {
 }
 
 /// A frame of the bench's clock, a vsync's.
-const FRAME: Duration = Duration::from_millis(16);
+pub const FRAME: Duration = Duration::from_millis(16);
 
 /// Two surfaces of a [`Bench`], to compare.
 pub struct Pair<'a, T: 'static> {
@@ -223,5 +223,16 @@ impl<T: 'static> Mounted<T> {
     /// The colour drawn at a point of the last frame.
     pub fn pixel(&self, x: f32, y: f32) -> [u8; 4] {
         self.h.read_pixel(self.id, x as u32, y as u32)
+    }
+
+    /// The popups open on it, as a tooltip's: the surfaces it holds other
+    /// than its own, with their size.
+    pub fn popups(&self) -> Vec<(SurfaceId, (f32, f32))> {
+        self.h
+            .surfaces_live()
+            .into_iter()
+            .filter(|&id| id != self.id)
+            .map(|id| (id, self.h.root_size(id)))
+            .collect()
     }
 }

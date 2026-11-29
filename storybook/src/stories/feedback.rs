@@ -2,12 +2,14 @@ use std::time::Duration;
 
 use guido::prelude::*;
 use styletto::components::badge::{dot, icon_tile};
+use styletto::components::button::{Fill, button};
 use styletto::components::level::{Glyph, Level, Levels, level_indicator};
 use styletto::components::notification::app_icon;
 use styletto::components::progress::{progress_bar, ring};
 use styletto::components::roll;
 use styletto::components::sparkline::sparkline;
 use styletto::components::tag::{Tone, tag};
+use styletto::components::tooltip::tooltip;
 use styletto::foundations::control::Size;
 use styletto::foundations::icons::{artwork, initial, picture, spinning};
 use styletto::foundations::tokens::{TileSize, icon as icon_box, size as space, tile};
@@ -443,4 +445,145 @@ fn sized(size: Size, name: &'static str, shown: impl Widget + 'static) -> Contai
         .layout(centered_row(space::S4.px()))
         .child(container().width(space::S15.px()).child(caption(name)))
         .child(container().height(size.height()).child(shown))
+}
+
+/// A bar's icons, each with a tooltip saying what it stands for: the pointer
+/// resting on one shows it, and running along the bar shows the next at once.
+pub fn tooltips(ctx: &Ctx) -> Container {
+    let network = ctx.text("Wi-Fi says", "Home network, 72%");
+    let bar_icon = |kind| button().icon(kind).size(Size::Sm).fill(Fill::Ghost);
+    container()
+        .padding(space::S1.px())
+        .layout(centered_row(space::S0_5.px()))
+        .child(tooltip(network).child(bar_icon(Icon::Wifi)))
+        .child(tooltip("VPN: Office").child(bar_icon(Icon::Vpn)))
+        .child(tooltip("Bluetooth: 2 devices").child(bar_icon(Icon::Bluetooth)))
+        .child(tooltip("Volume: 40%").child(bar_icon(Icon::Volume)))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use guido::prelude::*;
+    use styletto::components::tooltip::tooltip;
+    use styletto::foundations::motion::{TOOLTIP_DELAY_MS, TOOLTIP_SKIP_MS};
+
+    use crate::stories::mounted::{FRAME, Mounted};
+
+    /// Simulated time, stepped frame by frame as the real loop does.
+    struct Clock {
+        start: Instant,
+        now: u64,
+    }
+
+    impl Clock {
+        /// Steps `m` frame by frame to `ms`, and gives that moment.
+        fn to(&mut self, m: &mut Mounted<()>, ms: u64) -> Instant {
+            while self.now < ms {
+                self.now = (self.now + FRAME.as_millis() as u64).min(ms);
+                m.step_at(self.start + Duration::from_millis(self.now));
+            }
+            self.start + Duration::from_millis(self.now)
+        }
+
+        /// The pointer moved to `x`, 10 down, at `ms`.
+        fn point(&mut self, m: &mut Mounted<()>, x: f32, ms: u64) {
+            let when = self.to(m, ms);
+            m.send_at(Event::mouse_move(x, 10.0), when);
+        }
+    }
+
+    /// Two anchors side by side, 40 wide and 20 tall, each with a tooltip,
+    /// and the first one's text.
+    fn mounted() -> Option<(Mounted<()>, Clock, RwSignal<String>)> {
+        let (m, first) = Mounted::<()>::new(|_| {
+            let first = create_signal("First".to_string());
+            let anchor = || container().width(40.0).height(20.0);
+            let row = container()
+                .layout(Flex::row())
+                .child(tooltip(first).child(anchor()))
+                .child(tooltip("A second, longer tooltip").child(anchor()));
+            (row, first)
+        })?;
+        let clock = Clock {
+            start: Instant::now(),
+            now: 0,
+        };
+        Some((m, clock, first))
+    }
+
+    #[test]
+    fn a_tooltip_shows_once_the_pointer_rests_and_goes_when_it_leaves() {
+        let Some((mut m, mut clock, _)) = mounted() else {
+            return;
+        };
+
+        clock.point(&mut m, 10.0, 0);
+        clock.to(&mut m, TOOLTIP_DELAY_MS - 100);
+        assert!(m.popups().is_empty(), "not before the delay");
+        clock.to(&mut m, TOOLTIP_DELAY_MS + 100);
+        let popups = m.popups();
+        assert_eq!(popups.len(), 1, "after the delay");
+        // As wide as its bubble: more than its text's few letters.
+        assert!(popups[0].1.0 > 20.0, "{popups:?}");
+
+        // Off the anchors: gone.
+        clock.point(&mut m, 150.0, TOOLTIP_DELAY_MS + 150);
+        clock.to(&mut m, TOOLTIP_DELAY_MS + 200);
+        assert!(m.popups().is_empty());
+    }
+
+    #[test]
+    fn a_neighbours_tooltip_shows_at_once_just_after_one_closed() {
+        let Some((mut m, mut clock, _)) = mounted() else {
+            return;
+        };
+        let open = TOOLTIP_DELAY_MS + 100;
+
+        clock.point(&mut m, 10.0, 0);
+        clock.to(&mut m, open);
+        let first = m.popups();
+        assert_eq!(first.len(), 1);
+        // Straight onto the second anchor: its tooltip, at once, wider than
+        // the first, as its text is.
+        clock.point(&mut m, 50.0, open + 16);
+        clock.to(&mut m, open + 64);
+        let second = m.popups();
+        assert_eq!(second.len(), 1);
+        assert_ne!(second[0].0, first[0].0);
+        assert!(second[0].1.0 > first[0].1.0, "{first:?} {second:?}");
+        // Wider than the window it is opened from: measured whole.
+        assert!(second[0].1.0 > 120.0, "{second:?}");
+
+        // Off both for longer than the skip, then back: the delay again.
+        clock.point(&mut m, 150.0, open + 80);
+        clock.point(&mut m, 10.0, open + 80 + TOOLTIP_SKIP_MS + 100);
+        clock.to(&mut m, open + 80 + TOOLTIP_SKIP_MS + 200);
+        assert!(m.popups().is_empty());
+    }
+
+    #[test]
+    fn a_tooltip_whose_text_changes_opens_again_at_its_width() {
+        let Some((mut m, mut clock, first)) = mounted() else {
+            return;
+        };
+        let open = TOOLTIP_DELAY_MS + 100;
+
+        clock.point(&mut m, 10.0, 0);
+        clock.to(&mut m, open);
+        let before = m.popups();
+        assert_eq!(before.len(), 1);
+
+        first.set("First, and then some more".to_string());
+        clock.to(&mut m, open + 64);
+        let after = m.popups();
+        assert_eq!(after.len(), 1);
+        assert!(after[0].1.0 > before[0].1.0, "{before:?} {after:?}");
+
+        // Empty: none.
+        first.set(String::new());
+        clock.to(&mut m, open + 128);
+        assert!(m.popups().is_empty());
+    }
 }

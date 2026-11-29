@@ -19,3 +19,4 @@ pub mod sparkline;
 pub mod tag;
 pub mod tile;
 pub mod toggle;
+pub mod tooltip;

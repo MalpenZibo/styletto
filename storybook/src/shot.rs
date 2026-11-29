@@ -29,11 +29,16 @@ use crate::stories::story::{Control, Ctx};
 const USAGE: &str = "\
 usage: styletto-storybook shot --list
        styletto-storybook shot <Group/Story> <out.png> [--size WxH] [--scale S]
-           [--set \"Control=value\"]... [--select TEXT] [--at MS] [key=value]...
+           [--set \"Control=value\"]... [--select TEXT] [--at MS] [--hover X,Y]
+           [key=value]...
 
 --at MS takes the picture MS milliseconds of simulated time after the story
 is shown, to catch an animation part way (4000 unless given, when most
 have settled; a long text's marquee may still be sliding).
+
+--hover X,Y rests the pointer at X,Y (logical pixels) once the story is
+shown, to see a hover; a popup it opens, as a tooltip, is written beside
+the picture, OUT.popup1.png and on.
 
 --select types TEXT into the story's first field, which a Tab focuses, and
 selects it all; it fails where the field doesn't end up holding TEXT
@@ -88,6 +93,8 @@ struct Shot {
     select: Option<String>,
     /// The simulated time the picture is taken at.
     at: Duration,
+    /// Where the pointer rests, from the start.
+    hover: Option<(f32, f32)>,
     appearance: Vec<(String, String)>,
     language: Language,
 }
@@ -115,6 +122,7 @@ fn parse(args: &[String]) -> Result<Shot, String> {
     let mut controls = Vec::new();
     let mut select = None;
     let mut at = SETTLE;
+    let mut hover = None;
     let mut appearance = Vec::new();
     let mut language = Language::default();
     let mut args = args.iter();
@@ -156,6 +164,14 @@ fn parse(args: &[String]) -> Result<Shot, String> {
                     .map(Duration::from_millis)
                     .map_err(|_| format!("--at {v}: expected milliseconds"))?;
             }
+            "--hover" => {
+                let v = value("--hover")?;
+                hover = Some(
+                    v.split_once(',')
+                        .and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)))
+                        .ok_or_else(|| format!("--hover {v}: expected X,Y"))?,
+                );
+            }
             flag if flag.starts_with("--") => {
                 return Err(format!("unknown flag {flag}\n\n{USAGE}"));
             }
@@ -187,6 +203,7 @@ fn parse(args: &[String]) -> Result<Shot, String> {
         controls,
         select,
         at,
+        hover,
         appearance,
         language,
     })
@@ -271,19 +288,43 @@ fn take(shot: &Shot, config: &UiConfig) -> Result<(), String> {
             .map_err(|why| format!("--select in {}/{}: {why}", story.group, story.name))?,
         None => start,
     };
+    if let Some((x, y)) = shot.hover {
+        h.event_at(id, Event::mouse_move(x, y), start);
+    }
     settle(&mut h, start, shot.at);
 
+    save(&h, id, &shot.out)?;
+    let popup_out = |n: usize| {
+        let mut out = shot.out.clone().into_os_string();
+        out.push(format!(".popup{n}.png"));
+        PathBuf::from(out)
+    };
+    // A popup an earlier picture had would read as this one's.
+    for n in 1.. {
+        if std::fs::remove_file(popup_out(n)).is_err() {
+            break;
+        }
+    }
+    let popups = h.surfaces_live().into_iter().filter(|&popup| popup != id);
+    for (n, popup) in popups.enumerate() {
+        save(&h, popup, &popup_out(n + 1))?;
+    }
+    Ok(())
+}
+
+/// Writes what `id` drew last to `out`, and says so.
+fn save(h: &Headless, id: SurfaceId, out: &std::path::Path) -> Result<(), String> {
     let (width, height) = h.physical_size(id);
     let frame = h.read_frame(id);
     ::image::save_buffer(
-        &shot.out,
+        out,
         &frame,
         width,
         height,
         ::image::ExtendedColorType::Rgba8,
     )
-    .map_err(|err| format!("{}: {err}", shot.out.display()))?;
-    println!("{} ({width}x{height})", shot.out.display());
+    .map_err(|err| format!("{}: {err}", out.display()))?;
+    println!("{} ({width}x{height})", out.display());
     Ok(())
 }
 

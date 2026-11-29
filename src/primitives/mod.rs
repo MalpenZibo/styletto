@@ -5,3 +5,4 @@ pub mod island;
 pub mod layout;
 pub mod satellite;
 pub mod text;
+pub mod tooltip;
