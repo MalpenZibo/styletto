@@ -116,6 +116,7 @@ icons! {
     Play => "play",
     Plus => "plus",
     Power => "power",
+    QrCode => "qr-code",
     Refresh => "rotate-cw",
     Search => "search",
     Settings => "settings-2",
