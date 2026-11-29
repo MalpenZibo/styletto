@@ -3,6 +3,7 @@
 
 use guido::prelude::*;
 
+use crate::components::progress::busy_arc;
 use crate::foundations::control::Size;
 use crate::foundations::icons::{self, Icon};
 use crate::foundations::motion;
@@ -76,6 +77,10 @@ pub(crate) fn toggled(
 /// `on_toggle` with the opposite, and the owner sets `active` to what it
 /// keeps. Given both, a press calls `on_click`, then `on_toggle`. Disabled,
 /// on or off, it fades and takes no press.
+///
+/// While `busy`, as a refresh or a submit runs, it keeps its size and an arc
+/// spins in place of its icon and label, in their ink; it neither lights up
+/// nor gives under the pointer, and takes no press.
 #[component]
 pub fn button(
     label: String,
@@ -88,6 +93,8 @@ pub fn button(
     /// off, so a toggle is a neutral or ghost one.
     active: bool,
     #[prop(default = true)] enabled: bool,
+    /// Something it started runs: it spins and takes no press.
+    busy: bool,
     #[prop(callback)] on_click: (),
     /// Called with the state a press asks for: the opposite of `active`.
     #[prop(callback)]
@@ -109,6 +116,9 @@ pub fn button(
         |c| hovered(c.accent.fill),
         move |c| off(c).1,
     ));
+    // Busy, the content stays, unseen, so the button keeps its size, and the
+    // arc spins over it. A memo, so it is built again only when it changes.
+    let busy = create_memo(move || busy.get());
     // As GTK's toggle button sends `clicked` before `toggled`. The state
     // asked for is the opposite of the one pressed, read before `on_click`
     // can change it or close the view it is in.
@@ -121,23 +131,39 @@ pub fn button(
             on_toggle.run(asked);
         }
     });
-    // Takes a press while given either, as they come and go.
+    // Takes a press while given either, as they come and go, and not busy.
     let press = move || {
-        (on_click.with(Option::is_some) || on_toggle.with(Option::is_some)).then_some(press)
+        (!busy.get() && (on_click.with(Option::is_some) || on_toggle.with(Option::is_some)))
+            .then_some(press)
     };
-    pressable(
+    let ink = t.color(switch(active, |c| c.accent.on, move |c| off(c).2));
+    // Busy, it doesn't light up or give under the pointer: it takes no press.
+    let lifted = move || if busy.get() { rest() } else { lifted() };
+    pressed_unless(
         toggled(sized(label, size), rest, lifted),
         motion::PRESS_SCALE,
+        move || busy.get(),
     )
     .enabled(enabled)
     .on_click(press)
     .layout(centered_row(size.gap()).main_alignment(MainAlignment::Center))
-    .children(content(
-        label,
-        icon,
-        t.color(switch(active, |c| c.accent.on, move |c| off(c).2)),
-        size,
-    ))
+    .children(move || {
+        if busy.get() {
+            vec![
+                container()
+                    .layout(ZStack::new().align(Alignment::CENTER))
+                    .child(
+                        container()
+                            .opacity(0.0)
+                            .layout(centered_row(size.gap()))
+                            .children(content(label, icon, ink, size)),
+                    )
+                    .child(busy_arc(ink, size.icon_step())),
+            ]
+        } else {
+            content(label, icon, ink, size)
+        }
+    })
 }
 
 /// A pill `size` tall: round ends, its content padded in from them. A
@@ -167,11 +193,33 @@ fn sized(label: Signal<String>, size: Size) -> Container {
 /// `pressed_scale` is a step of `motion`: [`motion::PRESS_SCALE`],
 /// [`motion::PRESS_SCALE_WIDE`] or [`motion::PRESS_SCALE_INNER`].
 pub fn pressable(base: Container, pressed_scale: f32) -> Container {
+    pressed_unless(base, pressed_scale, || false)
+}
+
+/// [`pressable`], but still while `still` says so, as a busy button.
+fn pressed_unless(
+    base: Container,
+    pressed_scale: f32,
+    still: impl Fn() -> bool + Copy + 'static,
+) -> Container {
     let t = look();
+    let ripple = t.color(|c| c.ripple);
     base.scale(Scale::NONE.transition(motion::tactile()))
         .when_pressed(move |s| {
-            s.scale(Scale::uniform(pressed_scale))
-                .ripple_with_color(t.color(|c| c.ripple))
+            s.scale(move || {
+                if still() {
+                    Scale::NONE
+                } else {
+                    Scale::uniform(pressed_scale)
+                }
+            })
+            .ripple_with_color(move || {
+                if still() {
+                    Color::TRANSPARENT
+                } else {
+                    ripple()
+                }
+            })
         })
         .opacity(1.0.transition(motion::hover()))
         .when_disabled(|s| s.opacity(opacity::DISABLED).scale(Scale::NONE))
