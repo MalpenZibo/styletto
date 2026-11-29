@@ -431,7 +431,7 @@ The SVG is read as it is, with two exceptions:
   row, as a battery (22 by 14 of the 24 grid) beside a microphone (16 by
   22). It is drawn larger than its box about its centre, its stroke thinned
   to match: by 1.25 (`@ WIDEST`) at 15 high or lower, as the batteries, a
-  camera or a gamepad, by 1.125 (`@ WIDE`) at 16 to 18, as Wi-Fi, the
+  camera or a gamepad, by 1.125 (`@ WIDE`) up to 18, as Wi-Fi, the
   volume icons, an eye or a keyboard. Icons that take each other's place
   keep one factor, whatever a narrower one measures: a level's, the eye and
   the eye shut; the clouds stay as the taller weather icons are. The box,

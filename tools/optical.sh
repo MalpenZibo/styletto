@@ -2,7 +2,7 @@
 # The optical factor an icon in icons/ takes in the icons! table of
 # src/foundations/icons.rs: its ink measured on Lucide's 24 grid, stroke
 # included. A glyph 20 wide or more and 15 high or less takes `@ WIDEST`,
-# 16 to 18 high `@ WIDE`, anything else none. Icons that take each other's
+# up to 18 high `@ WIDE`, anything else none. Icons that take each other's
 # place keep one factor, whatever a narrower one measures: the table says
 # which, above the battery icons.
 #   tools/optical.sh battery wifi mic        # files in icons/, without .svg
@@ -16,8 +16,12 @@ trap 'rm -rf "$tmp"' EXIT
 for name in "$@"; do
     # Drawn black on white ten times over: 240 pixels for the 24 grid.
     sed 's/currentColor/black/g' "$name.svg" > "$tmp/icon.svg"
-    magick -density 960 -background white "$tmp/icon.svg" -flatten -trim \
-        -format '%w %h' info: 2>/dev/null |
+    size=$(magick -density 960 -background white "$tmp/icon.svg" -flatten -trim \
+        -format '%w %h' info: 2>/dev/null) || {
+        echo "$name: ImageMagick could not draw it" >&2
+        exit 1
+    }
+    echo "$size" |
         awk -v name="$name" '{
             w = $1 / 10; h = $2 / 10
             factor = "none"

@@ -146,9 +146,8 @@ icons! {
 
 /// How much larger than its box a wide glyph a little low is drawn, as
 /// Wi-Fi ([`Icon`]'s optical correction, by `tools/optical.sh`'s rule). The
-/// factors are an eighth and a quarter: Guido rasterises an SVG at its
-/// scale rounded to a quarter, and a box of an even size moves by whole
-/// pixels.
+/// factors are an eighth and a quarter, as Guido rasterises an SVG at its
+/// scale rounded to a quarter: at 1.3 a battery came out a little soft.
 const WIDE: f32 = 1.125;
 /// How much larger a wide glyph lower still is drawn, as a battery.
 const WIDEST: f32 = 1.25;
@@ -372,5 +371,11 @@ mod tests {
                 .contains(r#"stroke-width="1.7777778""#)
         );
         assert!(Icon::Mic.prepared().contains(r#"stroke-width="2""#));
+        // Every icon drawn larger has the stroke there is to thin.
+        for &icon in Icon::ALL {
+            if icon.optical() != 1.0 {
+                assert!(icon.drawn().contains(r#"stroke-width="2""#), "{icon:?}");
+            }
+        }
     }
 }

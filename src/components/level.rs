@@ -135,7 +135,8 @@ pub enum Glyph {
 /// A state off the scale takes its own icon in place of the set's, or of
 /// the ring: a battery charging (`Icon::BatteryCharging`, with
 /// `Level::Good`), a volume muted (`Icon::VolumeOff`), a Wi-Fi off
-/// (`Icon::WifiOff`).
+/// (`Icon::WifiOff`). These are drawn the set's size; another icon given
+/// may be drawn a little larger or smaller (see the README's Icons).
 ///
 /// With an empty set, no ring and no icon given it draws no glyph: the
 /// percentage alone if asked, else nothing.
