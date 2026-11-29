@@ -19,23 +19,16 @@ use crate::ui::{carried, look};
 /// that ends it, pending.
 static COOLING: GlobalSignal<Option<TimerHandle>> = GlobalSignal::new(|| None);
 
-/// `base`, a stack that `anchor` measures, with a
+/// `base`, which `anchor` measures, with a
 /// [`tooltip`](crate::components::tooltip::tooltip) of `text`: empty, none
 /// opens. It takes `base`'s hover callback, so `base` must have none.
 pub(crate) fn tipped(base: Container, anchor: WidgetRef, text: Signal<String>) -> Container {
-    // The bubble, unseen and clipped to nothing, laid out at its natural
-    // width: the popup's width, which it needs as it opens.
-    let measured = create_widget_ref();
-    // In whole pixels, so a layout settling a fraction off changes nothing.
-    let width =
-        create_memo(move || measured.layout_rect().get().width.ceil().max(1.0)).into_signal();
     let surface = use_context::<SurfaceHandle>().map(|surface| surface.id());
     // The popup's tree is its own: it takes this one's look along.
     let carried = carried();
     // A popup's handle isn't comparable, so it can't sit in a signal.
     let open: Rc<Cell<Option<PopupHandle>>> = Rc::default();
     let pending = create_signal(None::<TimerHandle>);
-    let inside = create_signal(false);
     let cancel = move || {
         if let Some(timer) = pending.get_untracked() {
             timer.cancel();
@@ -52,7 +45,8 @@ pub(crate) fn tipped(base: Container, anchor: WidgetRef, text: Signal<String>) -
             }
             let popup = spawn_popup(
                 surface,
-                PopupConfig::new(width.get_untracked() as u32)
+                // Sized to the bubble, and again as its text changes.
+                PopupConfig::new()
                     .anchor_rect(anchor.rect().get_untracked())
                     .anchor(PopupAnchor::Bottom)
                     .gravity(PopupGravity::Bottom)
@@ -77,17 +71,15 @@ pub(crate) fn tipped(base: Container, anchor: WidgetRef, text: Signal<String>) -
         }
     };
     on_cleanup(hide.clone());
-    // A text of another width while it shows: the popup, sized as it
-    // opened, opens again at the new one, or goes where the text is empty.
+    // A text emptied while it shows takes it away.
+    let empty = create_memo(move || text.with(String::is_empty));
     create_effect({
-        let show = show.clone();
+        let open = open.clone();
         move || {
-            width.get();
-            if let Some(popup) = open.take() {
+            if empty.get()
+                && let Some(popup) = open.take()
+            {
                 popup.close();
-                if inside.get_untracked() {
-                    show();
-                }
             }
         }
     });
@@ -105,22 +97,21 @@ pub(crate) fn tipped(base: Container, anchor: WidgetRef, text: Signal<String>) -
             pending.set(Some(set_timeout(delay, show.clone())));
         }
     };
-    base.on_hover(move |now| {
-        inside.set(now);
-        if now { enter() } else { hide() }
-    })
-    .child(
-        container()
-            .width(0.0)
-            .height(0.0)
-            .overflow(Overflow::Hidden)
-            .child(
-                container()
-                    .width(natural())
-                    .widget_ref(measured)
-                    .child(bubble(text)),
-            ),
-    )
+    // A press puts it away without taking the press, which goes on to the
+    // anchor; the menu it opens, as a bar's icon often does, isn't covered.
+    // It shows again only once the pointer has left and come back.
+    let pressed = {
+        let open = open.clone();
+        move |_: f32, _: f32| {
+            cancel();
+            if let Some(popup) = open.take() {
+                popup.close();
+            }
+            EventResponse::Ignored
+        }
+    };
+    base.on_hover(move |inside| if inside { enter() } else { hide() })
+        .on_mouse_down_capture(pressed)
 }
 
 /// The text in the inverted bubble.

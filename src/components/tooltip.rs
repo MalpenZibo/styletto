@@ -10,7 +10,7 @@ use crate::primitives::tooltip::tipped;
 /// Its children with `text` in a small bubble under them, after the pointer
 /// rests on them for [`motion::TOOLTIP_DELAY_MS`], or at once where another
 /// tooltip closed in the last [`motion::TOOLTIP_SKIP_MS`]. It goes when the
-/// pointer leaves.
+/// pointer leaves or presses; the press still reaches the anchor.
 ///
 /// The bubble opens on a popup of its own, so it reaches past the surface
 /// its anchor is on, as a bar; below its anchor, or above where the screen
