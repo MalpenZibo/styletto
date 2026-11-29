@@ -117,6 +117,7 @@ icons! {
     VolumeLow => "volume-1",
     VolumeOff => "volume-x",
     VolumeZero => "volume",
+    Vpn => "shield-lock",
     Wifi => "wifi",
     WifiHigh => "wifi-high",
     WifiLow => "wifi-low",
