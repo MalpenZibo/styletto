@@ -434,8 +434,9 @@ The SVG is read as it is, with two exceptions:
   camera or a gamepad, by 1.125 (`@ WIDE`) up to 18, as Wi-Fi, the
   volume icons, an eye or a keyboard. Icons that take each other's place
   keep one factor, whatever a narrower one measures: a level's, the eye and
-  the eye shut; the clouds stay as the taller weather icons are. The box,
-  the layout and the pointer's target stay as they were.
+  the eye shut; the clouds stay as the taller weather icons are. Its box
+  is wider by as much, so the gaps in a row stay even, and keeps its
+  height, so a row keeps its own.
 
 The module also draws spinners, initials, pictures and artwork; the island
 and its satellites are in `primitives`.

@@ -207,25 +207,28 @@ impl Icon {
 /// `kind` drawn `size` square in `color`: a value, a signal or a closure,
 /// easing into a new one at [`motion::color`], as text does.
 ///
-/// A wide glyph, as a battery or Wi-Fi, is drawn a little larger than its
-/// box, about its centre, so in a row it looks as big as the others; the
-/// box, and so the layout and what takes the pointer, stay `size`. It runs
-/// past the box sideways, into the gap beside it.
+/// A wide glyph, as a battery or Wi-Fi, is drawn a little larger, so in a
+/// row it looks as big as the others: its box is wider by as much, so the
+/// gaps beside it stay even, and as tall as `size`, so a row keeps its
+/// height; the drawing runs a little past it above and below.
 pub fn icon<M1, M2>(
     kind: impl IntoSignal<Icon, M1>,
     size: f32,
     color: impl IntoSignal<Color, M2>,
 ) -> Container {
     let kind = kind.into_signal();
-    // The correction is the drawing's, inside: the box given back takes a
+    // The scale is the drawing's, inside: the box given back takes a
     // caller's own scale or pointer handler as any box does.
-    container().width(size).height(size).child(
-        container()
-            .width(fill())
-            .height(fill())
-            .scale(move || Scale::uniform(kind.get().optical()))
-            .child(image(move || kind.get().source()).tint(motion::eased_color(color))),
-    )
+    container()
+        .width(move || size * kind.get().optical())
+        .height(size)
+        .child(
+            container()
+                .width(fill())
+                .height(fill())
+                .scale(move || Scale::uniform(kind.get().optical()))
+                .child(image(move || kind.get().source()).tint(motion::eased_color(color))),
+        )
 }
 
 /// An icon that turns while something runs.
