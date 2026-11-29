@@ -70,8 +70,9 @@ which shows styletto's words in the storybook's pseudo-language (accented, about
 brackets) to see that a translation's longer words fit; `--set` sets a story's control by its
 label; `--at MS` takes the picture MS milliseconds of simulated time in (4000 unless given,
 when most motion has settled, though a cut text's marquee may still slide), to catch an
-animation part way; `--select TEXT` types TEXT into the story's first field and selects it,
-and fails where the field doesn't end up with TEXT selected (a password field's text can't be
+animation part way; `--hover X,Y` rests the pointer there, and writes any popup it opens
+(a tooltip) beside the picture as `OUT.popup1.png`; `--select TEXT` types TEXT into the
+story's first field and selects it, and fails where the field doesn't end up with TEXT selected (a password field's text can't be
 copied out to check). The same arguments give the same pixels, so a before/after pair can be
 compared exactly: `magick compare -metric AE before.png after.png null:` prints how many pixels
 differ (0 means none). It needs a GPU adapter; the first run builds in release. The headless

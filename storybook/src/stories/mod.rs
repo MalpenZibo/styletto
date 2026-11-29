@@ -76,6 +76,7 @@ pub const STORIES: &[Story] = &[
     story("Feedback", "Badges", feedback::badges),
     story("Feedback", "Tags", feedback::tags),
     story("Feedback", "Pictures", feedback::pictures),
+    story("Feedback", "Tooltip", feedback::tooltips),
     story("Composites", "Quick tiles", composites::tiles),
     story("Composites", "Slider rows", composites::slider_rows),
     story("Composites", "List & pages", composites::list_pages),

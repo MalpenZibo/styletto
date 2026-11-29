@@ -297,6 +297,17 @@ pub fn provide_translations(translate: impl Fn(&str, &[(&str, &str)]) -> Option<
     provide_context(Translations(create_stored(translate)));
 }
 
+/// Provides the nearest translator again where it is called, as
+/// [`carried`](crate::ui::carried) does the `Ui`.
+pub(crate) fn carried_words() -> impl Fn() + Copy + 'static {
+    let translations = use_context::<Translations>();
+    move || {
+        if let Some(translations) = translations {
+            provide_context(translations);
+        }
+    }
+}
+
 /// A handle on the nearest translator, taken while building, as
 /// [`look`](crate::look) is, and asked inside the closures a widget's
 /// properties take.

@@ -247,6 +247,20 @@ pub fn themed<M, W: Widget + 'static>(
 #[derive(Clone, Copy)]
 struct Provided(Signal<Ui>);
 
+/// Provides the nearest [`Ui`] and translator again where it is called: in
+/// a tree that doesn't hang from this one, as a popup's, whose scope is its
+/// own.
+pub(crate) fn carried() -> impl Fn() + Copy + 'static {
+    let provided = use_context::<Provided>();
+    let words = crate::words::carried_words();
+    move || {
+        if let Some(provided) = provided {
+            provide_context(provided);
+        }
+        words();
+    }
+}
+
 /// The nearest [`Ui`], or the default, as it is now: for what sizes a
 /// widget while it is built. Read while building, not in event handlers.
 pub fn ui() -> Ui {

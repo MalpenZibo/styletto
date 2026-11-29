@@ -116,9 +116,9 @@ pub fn tile(
         .padding([0.0, size::S4.px(), 0.0, inset()])
         .layout(Flex::column().spacing(size::S0_5.px()))
         .child(marquee(
-            move || {
-                text(title)
-                    .typeset(LABEL_MEDIUM.em())
+            title,
+            move |line| {
+                line.typeset(LABEL_MEDIUM.em())
                     .color(motion::eased_color(ink))
             },
             entered,
@@ -126,9 +126,9 @@ pub fn tile(
         .child(move || {
             has_subtitle.get().then(|| {
                 marquee(
-                    move || {
-                        text(subtitle)
-                            .typeset(LABEL_SMALL)
+                    subtitle,
+                    move |line| {
+                        line.typeset(LABEL_SMALL)
                             // On a fill the on-colour is the only one that
                             // reads; off it, the secondary text.
                             .color(t.eased(switch(active, |c| c.accent.on, |c| c.sub)))

@@ -8,6 +8,7 @@ use crate::foundations::motion;
 use crate::foundations::typography::{
     LABEL_MEDIUM, LABEL_SMALL, MICRO_XSMALL, TITLE_SMALL, Type, Typeset,
 };
+use crate::primitives::tooltip::tipped;
 use crate::ui::look;
 
 /// `content` set in `kind`, in its case.
@@ -91,15 +92,22 @@ pub(crate) fn figure_text<M>(
 /// A line of text that, when it doesn't fit, slides to show its end and
 /// back, three times, as Android's quick-settings labels do.
 ///
-/// `line` makes the text, set and coloured by the caller; it is made twice,
-/// a copy cut with an ellipsis that rests and one at its whole width that
+/// `content` is the text, which `set` sets and colours; it is made twice, a
+/// copy cut with an ellipsis that rests and one at its whole width that
 /// slides. A text that fits shows whole and never moves. One that doesn't
 /// rests cut, and slides [`MARQUEE_LAPS`](motion::MARQUEE_LAPS) times a
 /// moment after it first shows or its width changes, and again each time
 /// `replay` counts up while it rests, as a tile's does when the pointer
 /// comes over it (`0` where nothing plays it again). Under reduced motion it
-/// never slides and stays cut.
-pub fn marquee<M>(line: impl Fn() -> Text + 'static, replay: impl IntoSignal<u32, M>) -> Container {
+/// never slides and stays cut, and a [`tooltip`](crate::components::tooltip::tooltip)
+/// shows it whole when the pointer rests on it.
+pub fn marquee<M1, M2>(
+    content: impl IntoSignal<String, M1>,
+    set: impl Fn(Text) -> Text + 'static,
+    replay: impl IntoSignal<u32, M2>,
+) -> Container {
+    let content = content.into_signal();
+    let line = move || set(text(content));
     let replay = replay.into_signal();
     let bounds = create_widget_ref();
     let whole = create_widget_ref();
@@ -147,7 +155,18 @@ pub fn marquee<M>(line: impl Fn() -> Text + 'static, replay: impl IntoSignal<u32
             play();
         }
     });
-    container()
+    // Where it can't slide, a tooltip shows it whole, while it is cut. A
+    // change of motion builds the tree again.
+    let tip = (!motion::moves()).then(|| {
+        create_derived(move || {
+            if over.get() > 0.0 {
+                content.get()
+            } else {
+                String::new()
+            }
+        })
+    });
+    let root = container()
         .width(fill())
         .widget_ref(bounds)
         .overflow(Overflow::Hidden)
@@ -177,7 +196,11 @@ pub fn marquee<M>(line: impl Fn() -> Text + 'static, replay: impl IntoSignal<u32
                         }),
                 )
                 .child(line().nowrap()),
-        )
+        );
+    match tip {
+        Some(tip) => tipped(root, bounds, tip),
+        None => root,
+    }
 }
 
 /// Where a [`marquee`] stands.
