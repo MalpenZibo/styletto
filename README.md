@@ -422,8 +422,12 @@ one, copy its file there and add a line to the `icons!` table in
 `src/foundations/icons.rs`. The SVG is read as it is, with one exception:
 `WifiZero`, `WifiLow` and `WifiHigh`, which leave `wifi`'s outer arcs out,
 are drawn with those arcs at `opacity::UNREACHED` of their ink, so a weak
-signal fills the same box as a full one wherever it is drawn. The module
-also draws spinners, initials, pictures and artwork; the island and its
+signal fills the same box as a full one wherever it is drawn. The wide
+glyphs, which Lucide's grid leaves lower than the rest, are drawn larger
+than their box about its centre, their stroke thinned to match: Wi-Fi and
+the volume icons by 1.125, the batteries by 1.25, so a row of icons looks
+even; the box, the layout and the pointer's target stay as they were. The
+module also draws spinners, initials, pictures and artwork; the island and its
 satellites are in `primitives`.
 
 ## Components

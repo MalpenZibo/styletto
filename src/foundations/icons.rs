@@ -128,6 +128,14 @@ icons! {
     Zap => "zap",
 }
 
+/// How much larger than its box a Wi-Fi or a volume icon is drawn
+/// ([`Icon`]'s optical correction). The factors are eighths and quarters:
+/// Guido rasterises an SVG at its scale rounded to a quarter, and a box of
+/// an even size moves by whole pixels.
+const WIDE: f32 = 1.125;
+/// How much larger a battery is drawn, the widest and lowest of them.
+const WIDEST: f32 = 1.25;
+
 impl Icon {
     /// Its SVG, and for an icon that shows a level by leaving parts of its
     /// shape out, the parts it leaves out at [`opacity::UNREACHED`]: a
@@ -153,6 +161,46 @@ impl Icon {
         own.replacen("</svg>", &(lacked + "</svg>"), 1)
     }
 
+    /// How much larger than its box it is drawn: an optical correction for
+    /// the status icons as wide as Lucide's live area, which leaves them
+    /// less height than the rest. A battery is 22 by 14 of the 24 grid, Wi-Fi
+    /// and a speaker with its waves 22 by about 17, a microphone 16 by 22:
+    /// in a row of icons the wide ones read a size smaller. A family keeps
+    /// one factor, so a level's icons don't change size as it changes.
+    fn optical(self) -> f32 {
+        match self {
+            Icon::Wifi
+            | Icon::WifiHigh
+            | Icon::WifiLow
+            | Icon::WifiZero
+            | Icon::WifiOff
+            | Icon::Volume
+            | Icon::VolumeLow
+            | Icon::VolumeZero
+            | Icon::VolumeOff => WIDE,
+            Icon::Battery
+            | Icon::BatteryCharging
+            | Icon::BatteryFull
+            | Icon::BatteryLow
+            | Icon::BatteryMedium
+            | Icon::BatteryWarning => WIDEST,
+            _ => 1.0,
+        }
+    }
+
+    /// The SVG handed to Guido: [`drawn`](Self::drawn), white so a tint
+    /// gives it any colour, its stroke thinned by its [`optical`]
+    /// factor so it weighs as much as its neighbours' once scaled up.
+    ///
+    /// [`optical`]: Self::optical
+    fn prepared(self) -> String {
+        // Lucide strokes every icon 2 wide; an unscaled one keeps "2".
+        let stroke = format!(r#"stroke-width="{}""#, 2.0 / self.optical());
+        self.drawn()
+            .replace("currentColor", "white")
+            .replace(r#"stroke-width="2""#, &stroke)
+    }
+
     /// One source per icon, so every use shares one texture.
     fn source(self) -> ImageSource {
         thread_local! {
@@ -161,11 +209,7 @@ impl Icon {
         SOURCES.with_borrow_mut(|sources| {
             sources
                 .entry(self)
-                .or_insert_with(|| {
-                    // Drawn white, so a tint gives it any colour.
-                    let svg = self.drawn().replace("currentColor", "white");
-                    ImageSource::SvgBytes(svg.into_bytes().into())
-                })
+                .or_insert_with(|| ImageSource::SvgBytes(self.prepared().into_bytes().into()))
                 .clone()
         })
     }
@@ -173,16 +217,26 @@ impl Icon {
 
 /// `kind` drawn `size` square in `color`: a value, a signal or a closure,
 /// easing into a new one at [`motion::color`], as text does.
+///
+/// A wide glyph, as a battery or Wi-Fi, is drawn a little larger than its
+/// box, about its centre, so in a row it looks as big as the others; the
+/// box, and so the layout and what takes the pointer, stay `size`. It runs
+/// past the box sideways, into the gap beside it.
 pub fn icon<M1, M2>(
     kind: impl IntoSignal<Icon, M1>,
     size: f32,
     color: impl IntoSignal<Color, M2>,
 ) -> Container {
     let kind = kind.into_signal();
-    container()
-        .width(size)
-        .height(size)
-        .child(image(move || kind.get().source()).tint(motion::eased_color(color)))
+    // The correction is the drawing's, inside: the box given back takes a
+    // caller's own scale or pointer handler as any box does.
+    container().width(size).height(size).child(
+        container()
+            .width(fill())
+            .height(fill())
+            .scale(move || Scale::uniform(kind.get().optical()))
+            .child(image(move || kind.get().source()).tint(motion::eased_color(color))),
+    )
 }
 
 /// An icon that turns while something runs.
@@ -304,5 +358,52 @@ mod tests {
         for icon in [Icon::Wifi, Icon::WifiOff, Icon::BatteryLow, Icon::VolumeLow] {
             assert_eq!(icon.drawn(), icon.svg(), "{icon:?}");
         }
+    }
+
+    #[test]
+    fn a_wide_icon_is_drawn_larger_with_a_stroke_as_heavy() {
+        // A family keeps one factor, so a level's icons stay one size.
+        let families = [
+            &[
+                Icon::Wifi,
+                Icon::WifiHigh,
+                Icon::WifiLow,
+                Icon::WifiZero,
+                Icon::WifiOff,
+            ][..],
+            &[
+                Icon::Volume,
+                Icon::VolumeLow,
+                Icon::VolumeZero,
+                Icon::VolumeOff,
+            ],
+            &[
+                Icon::Battery,
+                Icon::BatteryLow,
+                Icon::BatteryMedium,
+                Icon::BatteryFull,
+                Icon::BatteryCharging,
+                Icon::BatteryWarning,
+            ],
+        ];
+        for family in families {
+            assert!(family[0].optical() > 1.0, "{family:?}");
+            assert!(
+                family
+                    .iter()
+                    .all(|icon| icon.optical() == family[0].optical())
+            );
+        }
+        assert!(Icon::BatteryFull.optical() > Icon::Wifi.optical());
+        assert_eq!(Icon::Mic.optical(), 1.0);
+
+        // Scaled up, its stroke is thinned to weigh as Lucide's 2 does; an
+        // icon drawn at its box keeps it.
+        for &icon in Icon::ALL {
+            let svg = icon.prepared();
+            let stroke = format!(r#"stroke-width="{}""#, 2.0 / icon.optical());
+            assert!(svg.contains(&stroke), "{icon:?}");
+        }
+        assert!(!Icon::BatteryFull.prepared().contains(r#"stroke-width="2""#));
     }
 }
