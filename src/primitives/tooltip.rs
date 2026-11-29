@@ -111,7 +111,7 @@ pub(crate) fn tipped(base: Container, anchor: WidgetRef, text: Signal<String>) -
     // A press puts it away without taking the press, which goes on to the
     // anchor; the menu it opens, as a bar's icon often does, isn't covered.
     // It shows again only once the pointer has left and come back.
-    let pressed = move |_: f32, _: f32| {
+    let pressed = move |_: f32, _: f32, _: MouseButton| {
         close();
         EventResponse::Ignored
     };
