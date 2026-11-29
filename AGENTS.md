@@ -68,7 +68,9 @@ tools/shot.sh "Buttons/Button" /tmp/b.png --scale 2 --size 480x240 \
 `key=value` are the keys of the `[appearance]` table (see the README), and `language=pseudo`,
 which shows styletto's words in the storybook's pseudo-language (accented, about 40% longer, in
 brackets) to see that a translation's longer words fit; `--set` sets a story's control by its
-label; `--select TEXT` types TEXT into the story's first field and selects it,
+label; `--at MS` takes the picture MS milliseconds of simulated time in (4000 unless given,
+when most motion has settled, though a cut text's marquee may still slide), to catch an
+animation part way; `--select TEXT` types TEXT into the story's first field and selects it,
 and fails where the field doesn't end up with TEXT selected (a password field's text can't be
 copied out to check). The same arguments give the same pixels, so a before/after pair can be
 compared exactly: `magick compare -metric AE before.png after.png null:` prints how many pixels

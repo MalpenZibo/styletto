@@ -39,9 +39,12 @@ pub fn tiles(ctx: &Ctx) -> Container {
     let mic = ctx.bool("Microphone", false);
     // Off, the wide tiles carry no subtitle: their title alone, centred.
     let subtitles = ctx.bool("Subtitles", true);
-    // On, Bluetooth's subtitle needs a second line, as a German one does;
-    // Wi-Fi beside it keeps a short one, and the two stay as tall.
+    // On, Bluetooth's subtitle is too long, as a German one often is, and
+    // is cut; the tile keeps its height.
     let long = ctx.bool("Long subtitle", false);
+    // On, Wi-Fi's title is too long for a half-width tile, as two words
+    // often are, and is cut too.
+    let long_title = ctx.bool("Long title", false);
     let opened = ctx.action_with::<&'static str>("open");
     let toggled = ctx.action_with::<(&'static str, bool)>("toggle");
 
@@ -80,7 +83,13 @@ pub fn tiles(ctx: &Ctx) -> Container {
                                 Icon::WifiOff
                             }
                         },
-                        "Wi-Fi",
+                        move || {
+                            if long_title.get() {
+                                "Wireless network".to_string()
+                            } else {
+                                "Wi-Fi".to_string()
+                            }
+                        },
                     )
                     .subtitle(move || subtitle(if wifi.get() { "Home 5G" } else { "Off" }))
                     .active(wifi)

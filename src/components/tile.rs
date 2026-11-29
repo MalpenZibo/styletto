@@ -10,6 +10,7 @@ use crate::foundations::motion;
 use crate::foundations::tokens::{radius, shade, size};
 use crate::foundations::typography::{LABEL_MEDIUM, LABEL_SMALL, Typeset};
 use crate::primitives::layout::centered_row;
+use crate::primitives::text::marquee;
 use crate::theme::palette;
 use crate::ui::{flip, look, switch};
 
@@ -46,15 +47,17 @@ fn box_radius() -> f32 {
 /// On while `active`; a press that toggles calls `on_toggle` with the
 /// opposite, and the owner sets `active` to what it keeps.
 ///
-/// As tall as a small tile, unless its subtitle takes two lines. In a row
-/// that stretches its children, as a `Flex::row()` does by default, the
-/// tiles side by side are all as tall as the tallest.
+/// As tall as a small tile, whatever its title and subtitle say: a long one
+/// takes one line and slides to show its end, as a [`marquee`] does. In a
+/// row that stretches its children, as a `Flex::row()` does by default, the
+/// tiles side by side are all as tall as the tallest, should a large font
+/// make one taller.
 #[component]
 pub fn tile(
     #[prop(required)] icon: Icon,
     #[prop(required)] title: String,
     /// Empty, the title stands alone in the middle of the tile. A long one
-    /// takes a second line, then is cut with an ellipsis.
+    /// slides to show its end, as a long title does: a tile keeps one height.
     subtitle: String,
     active: bool,
     #[prop(callback)] on_toggle: fn(bool),
@@ -103,35 +106,40 @@ pub fn tile(
     // An empty subtitle takes no line, so the title sits in the middle. A
     // memo, so that the line is rebuilt only when it comes or goes. As tall
     // as its lines, the label is centred on the icon box by the tile's row,
-    // whether the subtitle takes one line or two.
+    // with a subtitle or without.
     let has_subtitle = create_memo(move || subtitle.with(|s| !s.is_empty()));
+    // The pointer coming anywhere on the tile plays a long title and
+    // subtitle again.
+    let entered = create_signal(0_u32);
     let label = container()
         .width(fill())
         .padding([0.0, size::S4.px(), 0.0, inset()])
         .layout(Flex::column().spacing(size::S0_5.px()))
-        .child(
-            text(title)
-                .typeset(LABEL_MEDIUM.em())
-                .color(motion::eased_color(ink))
-                .nowrap()
-                .overflow(TextOverflow::Ellipsis),
-        )
+        .child(marquee(
+            move || {
+                text(title)
+                    .typeset(LABEL_MEDIUM.em())
+                    .color(motion::eased_color(ink))
+            },
+            entered,
+        ))
         .child(move || {
             has_subtitle.get().then(|| {
-                text(subtitle)
-                    .typeset(LABEL_SMALL)
-                    // On a fill the on-colour is the only one that reads; off
-                    // it, the secondary text.
-                    .color(t.eased(switch(active, |c| c.accent.on, |c| c.sub)))
-                    // A long one, as a German one often is, takes a second
-                    // line before it is cut.
-                    .max_lines(Some(2))
-                    .overflow(TextOverflow::Ellipsis)
+                marquee(
+                    move || {
+                        text(subtitle)
+                            .typeset(LABEL_SMALL)
+                            // On a fill the on-colour is the only one that
+                            // reads; off it, the secondary text.
+                            .color(t.eased(switch(active, |c| c.accent.on, |c| c.sub)))
+                    },
+                    entered,
+                )
             })
         });
 
     // The icon box or the label, whichever is taller, with the inset around
-    // it: `height()` unless the subtitle takes two lines. No fixed height, so
+    // it: `height()` unless a large font makes the label taller. No fixed height, so
     // a row that stretches its children gives the tiles in it the height of
     // the tallest. The corners stay those of `height()`, as the neighbours'.
     //
@@ -158,6 +166,11 @@ pub fn tile(
     )
     .layout(centered_row(0.0))
     .padding([inset(), 0.0, inset(), inset()])
+    .on_hover(move |inside| {
+        if inside {
+            entered.update(|n| *n += 1);
+        }
+    })
     .on_click(label_click)
     .child(icon_box)
     .child(label)
@@ -177,8 +190,8 @@ pub fn small_tile(
         toggled(
             container()
                 .width(fill())
-                // At least, so that beside a wide tile whose subtitle takes
-                // two lines it can be stretched to its height.
+                // At least, so that beside a wide tile a large font made
+                // taller it can be stretched to its height.
                 .height(at_least(height()))
                 .corners(shape(active, height(), radius::MEDIUM.px()).transition(motion::spring())),
             rest,
