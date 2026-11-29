@@ -427,14 +427,15 @@ The SVG is read as it is, with two exceptions:
 - `WifiZero`, `WifiLow` and `WifiHigh`, which leave `wifi`'s outer arcs
   out, are drawn with those arcs at `opacity::UNREACHED` of their ink, so a
   weak signal fills the same box as a full one wherever it is drawn.
-- A glyph as wide as Lucide's grid and low reads a size smaller than the
-  rest in a row, as a battery (22 by 14 of the 24 grid) beside a
-  microphone (16 by 22). It is drawn larger than its box about its centre,
-  its stroke thinned to match: by 1.25 (`@ WIDEST`) at 15 high or lower, as
-  the batteries, a camera or a gamepad, by 1.125 (`@ WIDE`) at 16 to 18, as
-  Wi-Fi, the volume icons, a cloud or a keyboard. A family keeps one
-  factor, so a level's icons don't change size with it. The box, the
-  layout and the pointer's target stay as they were.
+- A glyph 20 wide or more and low reads a size smaller than the rest in a
+  row, as a battery (22 by 14 of the 24 grid) beside a microphone (16 by
+  22). It is drawn larger than its box about its centre, its stroke thinned
+  to match: by 1.25 (`@ WIDEST`) at 15 high or lower, as the batteries, a
+  camera or a gamepad, by 1.125 (`@ WIDE`) at 16 to 18, as Wi-Fi, the
+  volume icons, an eye or a keyboard. Icons that take each other's place
+  keep one factor, whatever a narrower one measures: a level's, the eye and
+  the eye shut; the clouds stay as the taller weather icons are. The box,
+  the layout and the pointer's target stay as they were.
 
 The module also draws spinners, initials, pictures and artwork; the island
 and its satellites are in `primitives`.

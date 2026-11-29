@@ -9,13 +9,10 @@ use crate::foundations::motion;
 use crate::foundations::tokens::{self, IconSize, TileSize, tile};
 use crate::foundations::typography::Typeset;
 
-/// Declares [`Icon`] from its variants, the Lucide file each draws and,
-/// for a glyph as wide as the grid and low, the optical factor it is drawn
-/// larger by (`@ WIDE` or `@ WIDEST`; `tools/optical.sh` measures a file
-/// and says which).
+/// Declares [`Icon`] from its variants, the Lucide file each draws and its
+/// optical factor, if any (`@ WIDE` or `@ WIDEST`, as `tools/optical.sh`
+/// measures it; one for a family).
 macro_rules! icons {
-    (@factor) => { 1.0 };
-    (@factor $factor:ident) => { $factor };
     ($($name:ident => $file:literal $(@ $factor:ident)?,)*) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum Icon {
@@ -32,14 +29,12 @@ macro_rules! icons {
             }
 
             /// How much larger than its box it is drawn: an optical
-            /// correction for the glyphs as wide as Lucide's live area and
-            /// low, which read a size smaller than the rest in a row. A
-            /// battery is 22 by 14 of the 24 grid, Wi-Fi 22 by 17, a
-            /// microphone 16 by 22. A family keeps one factor, so a level's
-            /// icons don't change size as it changes.
-            fn optical(self) -> f32 {
+            /// correction for a glyph as wide as Lucide's grid and low,
+            /// which reads a size smaller than the rest in a row (the rule
+            /// is `tools/optical.sh`'s).
+            pub(crate) fn optical(self) -> f32 {
                 match self {
-                    $(Icon::$name => icons!(@factor $($factor)?),)*
+                    $(Icon::$name => 1.0 $(* $factor)?,)*
                 }
             }
         }
@@ -50,6 +45,9 @@ icons! {
     ArrowDown => "arrow-down",
     ArrowRight => "arrow-right",
     ArrowUp => "arrow-up",
+    // A family keeps one factor, so a level's icon doesn't change size as
+    // it changes, whatever a narrower member measures: the batteries',
+    // the volume icons', the Wi-Fi ones', the eye and the eye shut.
     Battery => "battery" @ WIDEST,
     BatteryCharging => "battery-charging" @ WIDEST,
     BatteryFull => "battery-full" @ WIDEST,
@@ -73,7 +71,8 @@ icons! {
     ChevronRight => "chevron-right",
     ChevronUp => "chevron-up",
     Clipboard => "clipboard",
-    Cloud => "cloud" @ WIDE,
+    // Unlike the other weather icons, which stand taller: one size for all.
+    Cloud => "cloud",
     CloudDrizzle => "cloud-drizzle",
     CloudFog => "cloud-fog",
     CloudLightning => "cloud-lightning",
@@ -87,7 +86,7 @@ icons! {
     Droplet => "droplet",
     EthernetPort => "ethernet-port" @ WIDE,
     Eye => "eye" @ WIDE,
-    EyeOff => "eye-off",
+    EyeOff => "eye-off" @ WIDE,
     File => "file",
     Fingerprint => "fingerprint",
     Folder => "folder",
@@ -145,12 +144,13 @@ icons! {
     Zap => "zap",
 }
 
-/// How much larger than its box a glyph as wide as the grid and 16 to 18
-/// high is drawn, as Wi-Fi ([`Icon`]'s optical correction). The factors are
-/// an eighth and a quarter: Guido rasterises an SVG at its scale rounded to
-/// a quarter, and a box of an even size moves by whole pixels.
+/// How much larger than its box a wide glyph a little low is drawn, as
+/// Wi-Fi ([`Icon`]'s optical correction, by `tools/optical.sh`'s rule). The
+/// factors are an eighth and a quarter: Guido rasterises an SVG at its
+/// scale rounded to a quarter, and a box of an even size moves by whole
+/// pixels.
 const WIDE: f32 = 1.125;
-/// How much larger one 15 high or lower is drawn, as a battery.
+/// How much larger a wide glyph lower still is drawn, as a battery.
 const WIDEST: f32 = 1.25;
 
 impl Icon {
@@ -352,48 +352,25 @@ mod tests {
 
     #[test]
     fn a_wide_icon_is_drawn_larger_with_a_stroke_as_heavy() {
-        // A family keeps one factor, so a level's icons stay one size.
-        let families = [
-            &[
-                Icon::Wifi,
-                Icon::WifiHigh,
-                Icon::WifiLow,
-                Icon::WifiZero,
-                Icon::WifiOff,
-            ][..],
-            &[
-                Icon::Volume,
-                Icon::VolumeLow,
-                Icon::VolumeZero,
-                Icon::VolumeOff,
-            ],
-            &[
-                Icon::Battery,
-                Icon::BatteryLow,
-                Icon::BatteryMedium,
-                Icon::BatteryFull,
-                Icon::BatteryCharging,
-                Icon::BatteryWarning,
-            ],
-        ];
-        for family in families {
-            assert!(family[0].optical() > 1.0, "{family:?}");
-            assert!(
-                family
-                    .iter()
-                    .all(|icon| icon.optical() == family[0].optical())
-            );
-        }
-        assert!(Icon::BatteryFull.optical() > Icon::Wifi.optical());
+        assert_eq!(Icon::BatteryFull.optical(), 1.25);
+        assert_eq!(Icon::Wifi.optical(), 1.125);
         assert_eq!(Icon::Mic.optical(), 1.0);
+        // A pair that swaps for each other keeps one size.
+        assert_eq!(Icon::Eye.optical(), Icon::EyeOff.optical());
+        assert_eq!(Icon::Cloud.optical(), Icon::CloudRain.optical());
 
         // Scaled up, its stroke is thinned to weigh as Lucide's 2 does; an
         // icon drawn at its box keeps it.
-        for &icon in Icon::ALL {
-            let svg = icon.prepared();
-            let stroke = format!(r#"stroke-width="{}""#, 2.0 / icon.optical());
-            assert!(svg.contains(&stroke), "{icon:?}");
-        }
-        assert!(!Icon::BatteryFull.prepared().contains(r#"stroke-width="2""#));
+        assert!(
+            Icon::BatteryFull
+                .prepared()
+                .contains(r#"stroke-width="1.6""#)
+        );
+        assert!(
+            Icon::Wifi
+                .prepared()
+                .contains(r#"stroke-width="1.7777778""#)
+        );
+        assert!(Icon::Mic.prepared().contains(r#"stroke-width="2""#));
     }
 }

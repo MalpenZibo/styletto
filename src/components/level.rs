@@ -230,6 +230,19 @@ mod tests {
     }
 
     #[test]
+    fn a_sets_icons_are_drawn_one_size() {
+        // Its icons swap as the value changes: they keep one optical factor.
+        for Levels(steps) in [Levels::BATTERY, Levels::VOLUME, Levels::WIFI] {
+            let first = steps[0].1.optical();
+            assert!(steps.iter().all(|&(_, icon)| icon.optical() == first));
+        }
+        // With the states off the scale that take a set's place.
+        assert_eq!(Icon::BatteryCharging.optical(), Icon::BatteryFull.optical());
+        assert_eq!(Icon::VolumeOff.optical(), Icon::Volume.optical());
+        assert_eq!(Icon::WifiOff.optical(), Icon::Wifi.optical());
+    }
+
+    #[test]
     fn an_empty_set_picks_no_icon() {
         assert_eq!(Levels(&[]).icon(50.0), None);
         assert_eq!(Levels(&[]).icon(f32::NAN), None);
