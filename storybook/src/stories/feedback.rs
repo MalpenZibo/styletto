@@ -568,40 +568,49 @@ mod tests {
     }
 
     #[test]
-    fn a_press_puts_a_tooltip_away_and_still_reaches_the_anchor() {
-        let clicks = std::rc::Rc::new(std::cell::Cell::new(0));
-        let counted = clicks.clone();
-        let Some((mut m, ())) = Mounted::<()>::new(move |_| {
-            let counted = counted.clone();
-            let anchor = container()
-                .width(40.0)
-                .height(20.0)
-                .on_click(move || counted.set(counted.get() + 1));
-            (container().child(tooltip("Pressed").child(anchor)), ())
-        }) else {
-            return;
-        };
-        let mut clock = Clock::new();
-        let open = TOOLTIP_DELAY_MS + 100;
+    fn a_press_of_any_button_puts_a_tooltip_away_and_still_reaches_the_anchor() {
+        // A round after the first may open at once, the last one having just
+        // closed: what is checked here is the press, not the delay.
+        for button in [MouseButton::Left, MouseButton::Right, MouseButton::Middle] {
+            let clicks = std::rc::Rc::new(std::cell::Cell::new(0));
+            let counted = clicks.clone();
+            let Some((mut m, ())) = Mounted::<()>::new(move |_| {
+                let count = |counted: &std::rc::Rc<std::cell::Cell<i32>>| {
+                    let counted = counted.clone();
+                    move || counted.set(counted.get() + 1)
+                };
+                let anchor = container()
+                    .width(40.0)
+                    .height(20.0)
+                    .on_click(count(&counted))
+                    .on_right_click(count(&counted))
+                    .on_middle_click(count(&counted));
+                (container().child(tooltip("Pressed").child(anchor)), ())
+            }) else {
+                return;
+            };
+            let mut clock = Clock::new();
+            let open = TOOLTIP_DELAY_MS + 100;
 
-        clock.point(&mut m, 10.0, 0);
-        clock.to(&mut m, open);
-        assert_eq!(m.popups().len(), 1);
-        let when = clock.to(&mut m, open + 16);
-        m.send_at(Event::mouse_down(10.0, 10.0, MouseButton::Left), when);
-        m.send_at(Event::mouse_up(10.0, 10.0, MouseButton::Left), when);
-        clock.to(&mut m, open + 64);
-        assert!(m.popups().is_empty());
-        assert_eq!(clicks.get(), 1, "the press still reached the anchor");
-        // Resting on it still, it doesn't come back.
-        clock.to(&mut m, open + 64 + TOOLTIP_DELAY_MS + 100);
-        assert!(m.popups().is_empty());
-        // Once the pointer has left and come back, it does.
-        let back = open + 64 + TOOLTIP_DELAY_MS + 200;
-        clock.point(&mut m, 150.0, back);
-        clock.point(&mut m, 10.0, back + 16);
-        clock.to(&mut m, back + 16 + TOOLTIP_DELAY_MS + 100);
-        assert_eq!(m.popups().len(), 1);
+            clock.point(&mut m, 10.0, 0);
+            clock.to(&mut m, open);
+            assert_eq!(m.popups().len(), 1);
+            let when = clock.to(&mut m, open + 16);
+            m.send_at(Event::mouse_down(10.0, 10.0, button), when);
+            m.send_at(Event::mouse_up(10.0, 10.0, button), when);
+            clock.to(&mut m, open + 64);
+            assert!(m.popups().is_empty(), "{button:?}");
+            assert_eq!(clicks.get(), 1, "the {button:?} press reached the anchor");
+            // Resting on it still, it doesn't come back.
+            clock.to(&mut m, open + 64 + TOOLTIP_DELAY_MS + 100);
+            assert!(m.popups().is_empty(), "{button:?}");
+            // Once the pointer has left and come back, it does.
+            let back = open + 64 + TOOLTIP_DELAY_MS + 200;
+            clock.point(&mut m, 150.0, back);
+            clock.point(&mut m, 10.0, back + 16);
+            clock.to(&mut m, back + 16 + TOOLTIP_DELAY_MS + 100);
+            assert_eq!(m.popups().len(), 1, "{button:?}");
+        }
     }
 
     #[test]
