@@ -419,12 +419,27 @@ back.
 [Lucide](https://lucide.dev) icons, the unmodified SVG files of
 `lucide-static` 1.61.0 in [`icons/`](icons), under Lucide's licence. To add
 one, copy its file there and add a line to the `icons!` table in
-`src/foundations/icons.rs`. The SVG is read as it is, with one exception:
-`WifiZero`, `WifiLow` and `WifiHigh`, which leave `wifi`'s outer arcs out,
-are drawn with those arcs at `opacity::UNREACHED` of their ink, so a weak
-signal fills the same box as a full one wherever it is drawn. The module
-also draws spinners, initials, pictures and artwork; the island and its
-satellites are in `primitives`.
+`src/foundations/icons.rs`, with the optical factor `tools/optical.sh`
+gives it, if any.
+
+The SVG is read as it is, with two exceptions:
+
+- `WifiZero`, `WifiLow` and `WifiHigh`, which leave `wifi`'s outer arcs
+  out, are drawn with those arcs at `opacity::UNREACHED` of their ink, so a
+  weak signal fills the same box as a full one wherever it is drawn.
+- A glyph 20 wide or more and low reads a size smaller than the rest in a
+  row, as a battery (22 by 14 of the 24 grid) beside a microphone (16 by
+  22). It is drawn larger than its box about its centre, its stroke thinned
+  to match: by 1.25 (`@ WIDEST`) at 15 high or lower, as the batteries, a
+  camera or a gamepad, by 1.125 (`@ WIDE`) up to 18, as Wi-Fi, the
+  volume icons, an eye or a keyboard. Icons that take each other's place
+  keep one factor, whatever a narrower one measures: a level's, the eye and
+  the eye shut; the clouds stay as the taller weather icons are. Its box
+  is wider by as much, so the gaps in a row stay even, and keeps its
+  height, so a row keeps its own.
+
+The module also draws spinners, initials, pictures and artwork; the island
+and its satellites are in `primitives`.
 
 ## Components
 

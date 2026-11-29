@@ -9,9 +9,11 @@ use crate::foundations::motion;
 use crate::foundations::tokens::{self, IconSize, TileSize, tile};
 use crate::foundations::typography::Typeset;
 
-/// Declares [`Icon`] from its variants and the Lucide file each draws.
+/// Declares [`Icon`] from its variants, the Lucide file each draws and its
+/// optical factor, if any (`@ WIDE` or `@ WIDEST`, as `tools/optical.sh`
+/// measures it; one for a family).
 macro_rules! icons {
-    ($($name:ident => $file:literal,)*) => {
+    ($($name:ident => $file:literal $(@ $factor:ident)?,)*) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum Icon {
             $($name,)*
@@ -25,6 +27,16 @@ macro_rules! icons {
                     $(Icon::$name => include_str!(concat!("../../icons/", $file, ".svg")),)*
                 }
             }
+
+            /// How much larger than its box it is drawn: an optical
+            /// correction for a glyph as wide as Lucide's grid and low,
+            /// which reads a size smaller than the rest in a row (the rule
+            /// is `tools/optical.sh`'s).
+            pub(crate) fn optical(self) -> f32 {
+                match self {
+                    $(Icon::$name => 1.0 $(* $factor)?,)*
+                }
+            }
         }
     };
 }
@@ -33,12 +45,15 @@ icons! {
     ArrowDown => "arrow-down",
     ArrowRight => "arrow-right",
     ArrowUp => "arrow-up",
-    Battery => "battery",
-    BatteryCharging => "battery-charging",
-    BatteryFull => "battery-full",
-    BatteryLow => "battery-low",
-    BatteryMedium => "battery-medium",
-    BatteryWarning => "battery-warning",
+    // A family keeps one factor, so a level's icon doesn't change size as
+    // it changes, whatever a narrower member measures: the batteries',
+    // the volume icons', the Wi-Fi ones', the eye and the eye shut.
+    Battery => "battery" @ WIDEST,
+    BatteryCharging => "battery-charging" @ WIDEST,
+    BatteryFull => "battery-full" @ WIDEST,
+    BatteryLow => "battery-low" @ WIDEST,
+    BatteryMedium => "battery-medium" @ WIDEST,
+    BatteryWarning => "battery-warning" @ WIDEST,
     Bell => "bell",
     BellOff => "bell-off",
     Bluetooth => "bluetooth",
@@ -48,7 +63,7 @@ icons! {
     Cable => "cable",
     Calculator => "calculator",
     Calendar => "calendar",
-    Camera => "video",
+    Camera => "video" @ WIDEST,
     CapsLock => "arrow-big-up-dash",
     Check => "check",
     ChevronDown => "chevron-down",
@@ -56,6 +71,7 @@ icons! {
     ChevronRight => "chevron-right",
     ChevronUp => "chevron-up",
     Clipboard => "clipboard",
+    // Unlike the other weather icons, which stand taller: one size for all.
     Cloud => "cloud",
     CloudDrizzle => "cloud-drizzle",
     CloudFog => "cloud-fog",
@@ -68,25 +84,25 @@ icons! {
     Cpu => "cpu",
     Download => "download",
     Droplet => "droplet",
-    EthernetPort => "ethernet-port",
-    Eye => "eye",
-    EyeOff => "eye-off",
+    EthernetPort => "ethernet-port" @ WIDE,
+    Eye => "eye" @ WIDE,
+    EyeOff => "eye-off" @ WIDE,
     File => "file",
     Fingerprint => "fingerprint",
     Folder => "folder",
-    Gamepad => "gamepad",
-    Gauge => "gauge",
+    Gamepad => "gamepad" @ WIDEST,
+    Gauge => "gauge" @ WIDE,
     Globe => "globe",
     Grid => "layout-grid",
-    HardDrive => "hard-drive",
+    HardDrive => "hard-drive" @ WIDE,
     Headphones => "headphones",
     Headset => "headset",
     Image => "image",
-    Keyboard => "keyboard",
+    Keyboard => "keyboard" @ WIDE,
     Leaf => "leaf",
     Lock => "lock",
     LogOut => "log-out",
-    MemoryStick => "memory-stick",
+    MemoryStick => "memory-stick" @ WIDEST,
     Mic => "mic",
     MicOff => "mic-off",
     Minus => "minus",
@@ -104,8 +120,8 @@ icons! {
     Search => "search",
     Settings => "settings-2",
     Shield => "shield",
-    SkipBack => "skip-back",
-    SkipForward => "skip-forward",
+    SkipBack => "skip-back" @ WIDE,
+    SkipForward => "skip-forward" @ WIDE,
     Snowflake => "snowflake",
     Speaker => "speaker",
     Sun => "sun",
@@ -113,20 +129,28 @@ icons! {
     Tv => "tv",
     Usb => "usb",
     User => "user-round",
-    Volume => "volume-2",
-    VolumeLow => "volume-1",
-    VolumeOff => "volume-x",
-    VolumeZero => "volume",
+    Volume => "volume-2" @ WIDE,
+    VolumeLow => "volume-1" @ WIDE,
+    VolumeOff => "volume-x" @ WIDE,
+    VolumeZero => "volume" @ WIDE,
     Vpn => "shield-lock",
-    Wifi => "wifi",
-    WifiHigh => "wifi-high",
-    WifiLow => "wifi-low",
-    WifiOff => "wifi-off",
-    WifiZero => "wifi-zero",
-    Wind => "wind",
+    Wifi => "wifi" @ WIDE,
+    WifiHigh => "wifi-high" @ WIDE,
+    WifiLow => "wifi-low" @ WIDE,
+    WifiOff => "wifi-off" @ WIDE,
+    WifiZero => "wifi-zero" @ WIDE,
+    Wind => "wind" @ WIDE,
     X => "x",
     Zap => "zap",
 }
+
+/// How much larger than its box a wide glyph a little low is drawn, as
+/// Wi-Fi ([`Icon`]'s optical correction, by `tools/optical.sh`'s rule). The
+/// factors are an eighth and a quarter, as Guido rasterises an SVG at its
+/// scale rounded to a quarter: at 1.3 a battery came out a little soft.
+const WIDE: f32 = 1.125;
+/// How much larger a wide glyph lower still is drawn, as a battery.
+const WIDEST: f32 = 1.25;
 
 impl Icon {
     /// Its SVG, and for an icon that shows a level by leaving parts of its
@@ -153,6 +177,19 @@ impl Icon {
         own.replacen("</svg>", &(lacked + "</svg>"), 1)
     }
 
+    /// The SVG handed to Guido: [`drawn`](Self::drawn), white so a tint
+    /// gives it any colour, its stroke thinned by its [`optical`]
+    /// factor so it weighs as much as its neighbours' once scaled up.
+    ///
+    /// [`optical`]: Self::optical
+    fn prepared(self) -> String {
+        // Lucide strokes every icon 2 wide; an unscaled one keeps "2".
+        let stroke = format!(r#"stroke-width="{}""#, 2.0 / self.optical());
+        self.drawn()
+            .replace("currentColor", "white")
+            .replace(r#"stroke-width="2""#, &stroke)
+    }
+
     /// One source per icon, so every use shares one texture.
     fn source(self) -> ImageSource {
         thread_local! {
@@ -161,11 +198,7 @@ impl Icon {
         SOURCES.with_borrow_mut(|sources| {
             sources
                 .entry(self)
-                .or_insert_with(|| {
-                    // Drawn white, so a tint gives it any colour.
-                    let svg = self.drawn().replace("currentColor", "white");
-                    ImageSource::SvgBytes(svg.into_bytes().into())
-                })
+                .or_insert_with(|| ImageSource::SvgBytes(self.prepared().into_bytes().into()))
                 .clone()
         })
     }
@@ -173,16 +206,29 @@ impl Icon {
 
 /// `kind` drawn `size` square in `color`: a value, a signal or a closure,
 /// easing into a new one at [`motion::color`], as text does.
+///
+/// A wide glyph, as a battery or Wi-Fi, is drawn a little larger, so in a
+/// row it looks as big as the others: its box is wider by as much, so the
+/// gaps beside it stay even, and as tall as `size`, so a row keeps its
+/// height; the drawing runs a little past it above and below.
 pub fn icon<M1, M2>(
     kind: impl IntoSignal<Icon, M1>,
     size: f32,
     color: impl IntoSignal<Color, M2>,
 ) -> Container {
     let kind = kind.into_signal();
+    // The scale is the drawing's, inside: the box given back takes a
+    // caller's own scale or pointer handler as any box does.
     container()
-        .width(size)
+        .width(move || size * kind.get().optical())
         .height(size)
-        .child(image(move || kind.get().source()).tint(motion::eased_color(color)))
+        .child(
+            container()
+                .width(fill())
+                .height(fill())
+                .scale(move || Scale::uniform(kind.get().optical()))
+                .child(image(move || kind.get().source()).tint(motion::eased_color(color))),
+        )
 }
 
 /// An icon that turns while something runs.
@@ -303,6 +349,36 @@ mod tests {
         }
         for icon in [Icon::Wifi, Icon::WifiOff, Icon::BatteryLow, Icon::VolumeLow] {
             assert_eq!(icon.drawn(), icon.svg(), "{icon:?}");
+        }
+    }
+
+    #[test]
+    fn a_wide_icon_is_drawn_larger_with_a_stroke_as_heavy() {
+        assert_eq!(Icon::BatteryFull.optical(), 1.25);
+        assert_eq!(Icon::Wifi.optical(), 1.125);
+        assert_eq!(Icon::Mic.optical(), 1.0);
+        // A pair that swaps for each other keeps one size.
+        assert_eq!(Icon::Eye.optical(), Icon::EyeOff.optical());
+        assert_eq!(Icon::Cloud.optical(), Icon::CloudRain.optical());
+
+        // Scaled up, its stroke is thinned to weigh as Lucide's 2 does; an
+        // icon drawn at its box keeps it.
+        assert!(
+            Icon::BatteryFull
+                .prepared()
+                .contains(r#"stroke-width="1.6""#)
+        );
+        assert!(
+            Icon::Wifi
+                .prepared()
+                .contains(r#"stroke-width="1.7777778""#)
+        );
+        assert!(Icon::Mic.prepared().contains(r#"stroke-width="2""#));
+        // Every icon drawn larger has the stroke there is to thin.
+        for &icon in Icon::ALL {
+            if icon.optical() != 1.0 {
+                assert!(icon.drawn().contains(r#"stroke-width="2""#), "{icon:?}");
+            }
         }
     }
 }

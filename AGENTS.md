@@ -13,7 +13,8 @@ read it before changing anything, and keep it true.
 - `src/primitives`: plain functions returning a container, that an app can add to.
 - `src/components`: the `#[component]`s.
 - `storybook/src/stories`: one story per component or pattern, registered in `mod.rs`.
-- `icons/`: unmodified Lucide SVGs (ISC, see `icons/LICENSE`); `assets/`: logos and wordmarks.
+- `icons/`: unmodified Lucide SVGs (ISC, see `icons/LICENSE`), each a line of the `icons!` table
+  with the optical factor `tools/optical.sh` gives it; `assets/`: logos and wordmarks.
 
 ## Rules of the system
 
