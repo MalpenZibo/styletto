@@ -419,8 +419,12 @@ back.
 [Lucide](https://lucide.dev) icons, the unmodified SVG files of
 `lucide-static` 1.61.0 in [`icons/`](icons), under Lucide's licence. To add
 one, copy its file there and add a line to the `icons!` table in
-`src/foundations/icons.rs`. The module also draws spinners, initials,
-pictures and artwork; the island and its satellites are in `primitives`.
+`src/foundations/icons.rs`. The SVG is read as it is, with one exception:
+`WifiZero`, `WifiLow` and `WifiHigh`, which leave `wifi`'s outer arcs out,
+are drawn with those arcs at `opacity::UNREACHED` of their ink, so a weak
+signal fills the same box as a full one wherever it is drawn. The module
+also draws spinners, initials, pictures and artwork; the island and its
+satellites are in `primitives`.
 
 ## Components
 
@@ -513,13 +517,12 @@ at: `Levels::BATTERY` rounds its bars up, a bar staying while there is
 charge in its third: empty below 15%, one bar from 15%, two past a third,
 three past two thirds, so one bar and the empty one fall where a battery is
 a warning and an alert; `Levels::WIFI` takes the nearest number of arcs,
-none below 17%, then one, two and three from 17, 50 and 83%, the arcs it
-lacks drawn faint under them (`opacity::UNREACHED`), so every level fills
-the same box; `Levels::VOLUME` has no waves below 1%, one from 1% and two
-from 50%. With `glyph(Glyph::Ring)` a ring filled to the value, full from
-100%, stands in the icon's place, in its box and ink, beside the same
-figure. A state off the scale takes its own icon in place of the set's, or
-of the ring:
+none below 17%, then one, two and three from 17, 50 and 83% (each icon
+draws the arcs it lacks faint, see Icons); `Levels::VOLUME` has no waves
+below 1%, one from 1% and two from 50%. With `glyph(Glyph::Ring)` a ring
+filled to the value, full from 100%, stands in the icon's place, in its box
+and ink, beside the same figure. A state off the scale takes its own icon
+in place of the set's, or of the ring:
 
 ```rust
 use styletto::Icon;

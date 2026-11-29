@@ -129,6 +129,30 @@ icons! {
 }
 
 impl Icon {
+    /// Its SVG, and for an icon that shows a level by leaving parts of its
+    /// shape out, the parts it leaves out at [`opacity::UNREACHED`]: a
+    /// Wi-Fi signal's lower levels drop the outer arcs of `wifi`, in
+    /// Lucide's same frame, so every level fills the same box. A battery's
+    /// or a volume's keep their outline and need none.
+    ///
+    /// [`opacity::UNREACHED`]: tokens::opacity::UNREACHED
+    fn drawn(self) -> String {
+        let own = self.svg();
+        let whole = match self {
+            Icon::WifiZero | Icon::WifiLow | Icon::WifiHigh => Icon::Wifi.svg(),
+            _ => return own.to_string(),
+        };
+        // Lucide writes a path a line: the whole glyph's that this one lacks.
+        let faint = format!(r#"<path stroke-opacity="{}" "#, tokens::opacity::UNREACHED);
+        let lacked: String = whole
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.starts_with("<path ") && !own.contains(line))
+            .map(|line| line.replacen("<path ", &faint, 1) + "\n")
+            .collect();
+        own.replacen("</svg>", &(lacked + "</svg>"), 1)
+    }
+
     /// One source per icon, so every use shares one texture.
     fn source(self) -> ImageSource {
         thread_local! {
@@ -139,7 +163,7 @@ impl Icon {
                 .entry(self)
                 .or_insert_with(|| {
                     // Drawn white, so a tint gives it any colour.
-                    let svg = self.svg().replace("currentColor", "white");
+                    let svg = self.drawn().replace("currentColor", "white");
                     ImageSource::SvgBytes(svg.into_bytes().into())
                 })
                 .clone()
@@ -263,6 +287,22 @@ mod tests {
             let svg = icon.svg();
             assert!(svg.contains(r#"viewBox="0 0 24 24""#), "{icon:?}");
             assert!(svg.contains(r#"stroke="currentColor""#), "{icon:?}");
+        }
+    }
+
+    #[test]
+    fn a_partial_signal_is_drawn_with_the_arcs_it_lacks_faint() {
+        let faint = |icon: Icon| icon.drawn().matches("stroke-opacity").count();
+        // Of `wifi`'s three arcs and its dot, each lacks what it leaves out.
+        assert_eq!(faint(Icon::WifiZero), 3);
+        assert_eq!(faint(Icon::WifiLow), 2);
+        assert_eq!(faint(Icon::WifiHigh), 1);
+        for icon in [Icon::WifiLow, Icon::WifiHigh, Icon::WifiZero] {
+            // Every path of the whole glyph, once.
+            assert_eq!(icon.drawn().matches("<path").count(), 4, "{icon:?}");
+        }
+        for icon in [Icon::Wifi, Icon::WifiOff, Icon::BatteryLow, Icon::VolumeLow] {
+            assert_eq!(icon.drawn(), icon.svg(), "{icon:?}");
         }
     }
 }
