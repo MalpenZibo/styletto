@@ -33,7 +33,7 @@ use crate::primitives::text::{PaletteColors, caption};
 use crate::theme::config::{Colors, UiConfig};
 use crate::theme::material::{Contrast, Variant};
 use crate::theme::palette::{Palette, Scheme, parse_hex, to_hex};
-use crate::theme::presets::{Mode, THEMES, ThemeChoice};
+use crate::theme::presets::{Mode, THEMES, ThemeChoice, desktop_scheme};
 #[cfg(feature = "wallpaper")]
 use crate::theme::wallpaper::{self, Picture};
 use crate::ui::{Density, Material, Motion, Shape, look};
@@ -147,12 +147,13 @@ impl Source {
 
     /// Makes `config` take its colours from here, leaving out what the
     /// source before had set; the theme chosen is kept, to go back to. A
-    /// seed starts as the accent of the side the mode shows with no system
-    /// preference (dark in `Auto`), a wallpaper as an empty path until one
-    /// is chosen, and custom colours as every colour showing. A wallpaper is
-    /// never read here: what shows of it is made of `wallpaper_colors`, those
-    /// read from it, best first (`wallpaper::picture`), or of the theme
-    /// without them.
+    /// seed starts as the accent of the side showing (in `Auto`, the
+    /// desktop's, as it is now: an effect that applies a source doesn't
+    /// apply it again when the desktop turns), a wallpaper as an empty path
+    /// until one is chosen, and custom colours as every colour showing. A
+    /// wallpaper is never read here: what shows of it is made of
+    /// `wallpaper_colors`, those read from it, best first
+    /// (`wallpaper::picture`), or of the theme without them.
     pub fn apply(self, config: &mut UiConfig, wallpaper_colors: &[Color]) {
         if Source::of(config) == self {
             return;
@@ -166,7 +167,7 @@ impl Source {
         match self {
             Source::Preset => {}
             Source::Seed => {
-                let light = !config.mode.is_dark(None);
+                let light = !config.mode.is_dark_here_untracked();
                 config.seed = Some(to_hex(showing[light as usize].accent.color));
             }
             Source::Wallpaper => config.wallpaper = Some(String::new()),
@@ -216,13 +217,11 @@ pub struct Family {
 /// Where the colours come from, then what makes them: a preset's theme and,
 /// on a card for each side, its flavour and accent; a seed or a wallpaper,
 /// with how its colour spreads; or each side's colours by hand, in a
-/// [`color_editor`]. The card of the side showing is ringed.
+/// [`color_editor`]. The card of the side showing is ringed: in
+/// [`Mode::Auto`], the desktop's, as Guido's `appearance()` reports it.
 #[component]
 pub fn theme_picker(
     #[prop(required)] config: RwSignal<UiConfig>,
-    /// What the system prefers, dark or light, to tell the side showing
-    /// in [`Mode::Auto`]; nothing said is dark.
-    system_dark: Option<bool>,
     /// Shows a button beside the wallpaper's path. The app opens its file
     /// chooser and sets `wallpaper` to the path chosen.
     #[prop(callback)]
@@ -234,7 +233,7 @@ pub fn theme_picker(
     let config = config.get_untracked();
     let w = words();
     let source = create_memo(move || config.with(Source::of));
-    let showing = move |light: bool| !config.with(|c| c.mode).is_dark(system_dark.get()) == light;
+    let showing = move |light: bool| !config.with(|c| c.mode).is_dark_here() == light;
     #[cfg(not(feature = "wallpaper"))]
     let _ = (on_pick_wallpaper, chooser_note);
     container()
@@ -266,23 +265,21 @@ pub fn theme_picker(
         })
 }
 
-/// The mode, and what it shows: which side, of which theme.
+/// The mode, and what it shows: which side, of which theme. In
+/// [`Mode::Auto`], the side is the desktop's, as Guido's `appearance()`
+/// reports it.
 #[component]
-pub fn mode_picker(
-    #[prop(required)] config: RwSignal<UiConfig>,
-    /// What the system prefers, dark or light, for [`Mode::Auto`].
-    system_dark: Option<bool>,
-) -> impl Widget {
+pub fn mode_picker(#[prop(required)] config: RwSignal<UiConfig>) -> impl Widget {
     let config = config.get_untracked();
     let w = words();
     let note = move || {
-        let system = system_dark.get();
         config.with(|c| {
-            let light = !c.mode.is_dark(system);
-            // Who tells the side, then what shows it.
-            let told = match (c.mode, system) {
-                (Mode::Auto, Some(_)) => 0,
-                (Mode::Auto, None) => 1,
+            let light = !c.mode.is_dark_here();
+            // Who tells the side, then what shows it. The desktop is asked
+            // only in Auto, as `is_dark_here` asks it.
+            let told = match c.mode {
+                Mode::Auto if desktop_scheme() != ColorScheme::NoPreference => 0,
+                Mode::Auto => 1,
                 _ => 2,
             };
             let made = match Source::of(c) {
@@ -497,8 +494,6 @@ pub fn color_editor(
 #[component]
 pub fn appearance(
     #[prop(required)] config: RwSignal<UiConfig>,
-    /// What the system prefers, dark or light, for [`Mode::Auto`].
-    system_dark: Option<bool>,
     /// The font families installed, as the app finds them; see
     /// [`font_picker`].
     families: Option<Vec<Family>>,
@@ -515,10 +510,9 @@ pub fn appearance(
         .layout(Flex::column().spacing(size::S4.px()))
         .child(
             setting_group(w.of("styletto-group-theme"))
-                .child(mode_picker(config).system_dark(system_dark))
+                .child(mode_picker(config))
                 .child(
                     theme_picker(config)
-                        .system_dark(system_dark)
                         .on_pick_wallpaper(on_pick_wallpaper)
                         .chooser_note(chooser_note),
                 ),
@@ -1267,10 +1261,10 @@ mod tests {
         let after = config.get_untracked().schemes();
         assert_eq!(after[1].accent.color, red);
         assert_eq!(after[0], before[0], "the dark palette moved");
-        assert_eq!(config.get_untracked().ui(None).colors.accent.fill, red);
+        assert_eq!(config.get_untracked().ui().colors.accent.fill, red);
         config.update(|c| c.mode = Mode::Dark);
         assert_eq!(
-            config.get_untracked().ui(None).colors.accent.fill,
+            config.get_untracked().ui().colors.accent.fill,
             before[0].palette().accent.fill,
             "dark mode shows the edit"
         );

@@ -10,7 +10,6 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-anyhow = "1.0.104"
 futures = "0.3.34"
 # `testing` for `shot`, which draws a story without a compositor.
 guido = { workspace = true, features = ["testing"] }

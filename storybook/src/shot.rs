@@ -2,7 +2,8 @@
 //! storybook's canvas, and written to a PNG. The look is given with the keys
 //! of the `[appearance]` table, so a picture can be taken in any mode,
 //! density, shape, material and theme, and the same one again after a change;
-//! `language=pseudo` shows styletto's words in the pseudo-language.
+//! `language=pseudo` shows styletto's words in the pseudo-language, and
+//! `system=light` draws it on a desktop that prefers light.
 //!
 //! ```text
 //! styletto-storybook shot --list
@@ -50,7 +51,9 @@ wallpaper_color, variant, contrast, mode, density,
 shape, material, motion, fonts.sans, fonts.mono, dark.<colour>,
 light.<colour>. mode is dark unless given. language=pseudo, not a key
 of the table, shows styletto's words in the storybook's pseudo-language
-(language=english by default).";
+(language=english by default). system=dark or system=light, not a key of
+the table either, is what the desktop prefers, which mode=auto follows
+(system=none, no preference, by default).";
 
 /// The keys of the `[appearance]` table, and the tables whose keys are free.
 const KEYS: &[&str] = &[
@@ -97,6 +100,8 @@ struct Shot {
     hover: Option<(f32, f32)>,
     appearance: Vec<(String, String)>,
     language: Language,
+    /// What the desktop prefers: a headless app asks no desktop.
+    system: ColorScheme,
 }
 
 pub fn run(args: &[String]) -> Result<(), String> {
@@ -125,6 +130,7 @@ fn parse(args: &[String]) -> Result<Shot, String> {
     let mut hover = None;
     let mut appearance = Vec::new();
     let mut language = Language::default();
+    let mut system = ColorScheme::NoPreference;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         let mut value = |flag: &str| {
@@ -184,6 +190,15 @@ fn parse(args: &[String]) -> Result<Shot, String> {
                     })?;
                     continue;
                 }
+                if key.trim() == "system" {
+                    system = match value.trim().to_ascii_lowercase().as_str() {
+                        "dark" => ColorScheme::Dark,
+                        "light" => ColorScheme::Light,
+                        "none" => ColorScheme::NoPreference,
+                        _ => return Err(format!("system={value}: expected dark, light or none")),
+                    };
+                    continue;
+                }
                 appearance.push((key.trim().to_string(), value.trim().to_string()));
             }
             other => positional.push(other.to_string()),
@@ -206,6 +221,7 @@ fn parse(args: &[String]) -> Result<Shot, String> {
         hover,
         appearance,
         language,
+        system,
     })
 }
 
@@ -241,12 +257,16 @@ fn take(shot: &Shot, config: &UiConfig) -> Result<(), String> {
     log::set_max_level(log::LevelFilter::Warn);
 
     let mut h = Headless::new().ok_or("no GPU adapter: a frame has nowhere to land")?;
+    h.set_appearance(Appearance {
+        color_scheme: shot.system,
+        ..Default::default()
+    });
     // The wallpaper is read here, into the store of the App `Headless` has
     // just made, before the story is built: it is built once, already in
     // the wallpaper's colours. Nothing it reads later changes this `Ui`, so
     // a picture the story reads of its own doesn't build it again, which
     // would reset the controls.
-    let ui = config.ui_blocking(None);
+    let ui = config.ui_blocking();
     let backdrop = config.wallpaper_path();
     let story = &STORIES[shot.story];
     let drawn: Rc<RefCell<Option<Rc<Ctx>>>> = Rc::default();

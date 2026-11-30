@@ -109,14 +109,48 @@ pub enum Mode {
 }
 
 impl Mode {
-    /// Whether it is dark, given the system's preference.
-    pub fn is_dark(self, system_dark: Option<bool>) -> bool {
+    /// Whether it is dark, given the scheme the system prefers, as
+    /// Guido's `appearance()` reports it.
+    pub fn is_dark(self, system: ColorScheme) -> bool {
         match self {
             Mode::Light => false,
             Mode::Dark => true,
-            Mode::Auto => system_dark.unwrap_or(true),
+            Mode::Auto => system != ColorScheme::Light,
         }
     }
+
+    /// Whether it is dark on this desktop, as `UiConfig::ui` shows it.
+    /// The desktop is read only in `Auto`, so a fixed mode never asks it
+    /// (which, in a running `App`, opens a D-Bus connection), and a reactive
+    /// closure follows it only then.
+    pub fn is_dark_here(self) -> bool {
+        self.is_dark(self.asked(desktop_scheme))
+    }
+
+    /// As [`is_dark_here`](Self::is_dark_here), but not followed: for a
+    /// change the user makes, which an effect must not make again when the
+    /// desktop turns.
+    #[cfg(feature = "serde")]
+    pub(crate) fn is_dark_here_untracked(self) -> bool {
+        self.is_dark(self.asked(|| appearance().get_untracked().color_scheme))
+    }
+
+    /// What `read` says of the desktop in `Auto`; no preference otherwise,
+    /// where the desktop isn't asked.
+    fn asked(self, read: impl FnOnce() -> ColorScheme) -> ColorScheme {
+        match self {
+            Mode::Auto => read(),
+            _ => ColorScheme::NoPreference,
+        }
+    }
+}
+
+/// The scheme the desktop prefers, as Guido's `appearance()` reports it,
+/// followed by a reactive closure that reads it. Only a running `App` asks
+/// the desktop: a headless one, or a program with none, reads no
+/// preference.
+pub(crate) fn desktop_scheme() -> ColorScheme {
+    appearance().get().color_scheme
 }
 
 /// A chosen theme: a dark and a light flavour, each with its accent, and
@@ -189,11 +223,6 @@ impl ThemeChoice {
             .unwrap_or(&self.theme.flavors[0])
     }
 
-    /// Whether the light side shows, given what the system prefers.
-    pub fn shows_light(&self, system_dark: Option<bool>) -> bool {
-        !self.mode.is_dark(system_dark)
-    }
-
     /// One kind's scheme, its accent looked up by name.
     pub fn scheme_of(&self, light: bool) -> Scheme {
         let flavor = self.flavor_of(light);
@@ -208,11 +237,6 @@ impl ThemeChoice {
 
     pub fn palette_of(&self, light: bool) -> Palette {
         self.scheme_of(light).palette()
-    }
-
-    /// The palette that shows.
-    pub fn palette(&self, system_dark: Option<bool>) -> Palette {
-        self.palette_of(self.shows_light(system_dark))
     }
 }
 
@@ -231,6 +255,18 @@ pub static THEMES: &[Theme] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn auto_is_dark_unless_the_desktop_prefers_light() {
+        use ColorScheme::*;
+        for system in [Dark, Light, NoPreference] {
+            assert!(!Mode::Light.is_dark(system));
+            assert!(Mode::Dark.is_dark(system));
+            assert_eq!(Mode::Auto.is_dark(system), system != Light, "{system:?}");
+        }
+        // No running App asks the desktop: no preference, dark.
+        assert!(Mode::Auto.is_dark_here());
+    }
 
     #[test]
     fn every_fill_reads() {

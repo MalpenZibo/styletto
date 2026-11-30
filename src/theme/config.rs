@@ -99,8 +99,11 @@ fn is_default<T: Default + PartialEq>(value: &T) -> bool {
 }
 
 impl UiConfig {
-    /// The [`Ui`] it asks for, with the side the mode picks given what the
-    /// system prefers: dark, light, or nothing said.
+    /// The [`Ui`] it asks for, on the side the mode picks: in
+    /// [`Mode::Auto`], the one Guido's `appearance()` says the desktop
+    /// prefers, and a reactive closure that calls this runs again when the
+    /// desktop turns. Called outside one, it is the side the desktop has
+    /// then, and stays so.
     ///
     /// A wallpaper is never read here: it is read once per path, and kept
     /// until it is read again, on a thread of its own (`wallpaper::picture`, with the
@@ -109,15 +112,16 @@ impl UiConfig {
     /// closure that calls this runs again once it is. Call it on the `App`'s
     /// thread; an app whose first frame must already be in the wallpaper's
     /// colours, or a program with no running `App`, calls [`ui_blocking`]
-    /// instead.
+    /// instead. One whose first frame must already be on the desktop's side
+    /// asks Guido's `App` to wait for it, with `appearance_timeout`.
     ///
     /// [`with_wallpaper_colors`]: Self::with_wallpaper_colors
     /// [`ui_blocking`]: Self::ui_blocking
-    pub fn ui(&self, system_dark: Option<bool>) -> Ui {
+    pub fn ui(&self) -> Ui {
         let system = Fonts::default();
         let family =
             |name: &Option<String>, system| name.as_deref().map_or(system, FontFamily::name);
-        let light = !self.mode.is_dark(system_dark);
+        let light = !self.mode.is_dark_here();
         Ui::new(self.scheme(light).palette())
             .with_density(self.density)
             .with_shape(self.shape)
@@ -149,14 +153,22 @@ impl UiConfig {
     /// writes the store the closure reads; there, [`ui`] follows the config.
     /// For a `Ui` worked out in a memo, see [`read_wallpaper_blocking`].
     ///
+    /// The `Ui` it gives is fixed: in [`Mode::Auto`], on the side the
+    /// desktop has when it is called, and before the `App` runs it has asked
+    /// no desktop yet, so that side is dark. An app in `Auto` that follows
+    /// the desktop keeps a memo over [`ui`] instead, calling
+    /// [`read_wallpaper_blocking`] before it draws, and, for a first frame
+    /// already on the desktop's side, Guido's `appearance_timeout`.
+    ///
     /// [`ui`]: Self::ui
     /// [`read_wallpaper_blocking`]: Self::read_wallpaper_blocking
-    pub fn ui_blocking(&self, system_dark: Option<bool>) -> Ui {
+    pub fn ui_blocking(&self) -> Ui {
         self.read_wallpaper_blocking();
         // Called outside a reactive closure, as it is meant to be: Guido's
-        // debug builds would warn there that the store's read is a snapshot,
-        // which is what this asks for. It silences the warning, nothing else.
-        guido::reactive::diagnostics::snapshot_zone(|| self.ui(system_dark))
+        // debug builds would warn there that the reads of the store and of
+        // the desktop's preference are snapshots, which is what this asks
+        // for. It silences the warning, nothing else.
+        guido::reactive::diagnostics::snapshot_zone(|| self.ui())
     }
 
     /// Reads the wallpaper on the calling thread, as [`ui_blocking`] does,
@@ -169,7 +181,7 @@ impl UiConfig {
     /// # use styletto::theme::config::UiConfig;
     /// let config = create_signal(UiConfig::default());
     /// config.with_untracked(|c| c.read_wallpaper_blocking());
-    /// let ui = create_memo(move || config.with(|c| c.ui(None)));
+    /// let ui = create_memo(move || config.with(|c| c.ui()));
     /// ```
     ///
     /// As with [`ui_blocking`]: a picture the store has already, read or
@@ -464,7 +476,7 @@ mod tests {
 
     #[test]
     fn left_alone_it_is_the_default_ui() {
-        assert_eq!(UiConfig::default().ui(None), Ui::default());
+        assert_eq!(UiConfig::default().ui(), Ui::default());
     }
 
     #[test]
@@ -529,12 +541,37 @@ mod tests {
 
     #[test]
     fn the_mode_picks_the_side() {
-        let light = config("mode = \"light\"").ui(None);
-        let dark = config("mode = \"dark\"").ui(None);
+        let light = config("mode = \"light\"").ui();
+        let dark = config("mode = \"dark\"").ui();
         assert_ne!(light, dark);
-        let auto = config("mode = \"auto\"");
-        assert_eq!(auto.ui(Some(false)), light);
-        assert_eq!(auto.ui(Some(true)), dark);
+        // With no running App, the desktop says nothing: dark.
+        assert_eq!(config("mode = \"auto\"").ui(), dark);
+    }
+
+    #[test]
+    fn auto_follows_the_desktop_as_it_changes() {
+        use guido::prelude::{Appearance, ColorScheme, create_memo, create_signal};
+        use guido::testing::Headless;
+
+        let Some(mut h) = Headless::new_or_skip() else {
+            return;
+        };
+        let [light, dark] = ["light", "dark"].map(|m| config(&format!("mode = \"{m}\"")).ui());
+        let auto = create_signal(config("mode = \"auto\""));
+        let ui = create_memo(move || auto.with(UiConfig::ui));
+        for (scheme, shown) in [
+            (ColorScheme::Light, light),
+            (ColorScheme::Dark, dark),
+            (ColorScheme::NoPreference, dark),
+            (ColorScheme::Light, light),
+        ] {
+            h.set_appearance(Appearance {
+                color_scheme: scheme,
+                ..Appearance::default()
+            });
+            h.step();
+            assert_eq!(ui.get(), shown, "{scheme:?}");
+        }
     }
 
     #[test]
