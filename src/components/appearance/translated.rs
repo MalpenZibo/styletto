@@ -104,26 +104,17 @@ fn configs() -> Vec<UiConfig> {
     configs
 }
 
-/// Every picker over `config`, the system's preference said and not.
-fn pickers(config: RwSignal<UiConfig>) -> Vec<Container> {
-    [Some(true), None]
-        .into_iter()
-        .map(|system| {
-            container()
-                .width(fill())
-                .child(appearance(config).system_dark(system).families(families()))
-                // Each piece also alone, as an app may set it.
-                .child(mode_picker(config).system_dark(system))
-                .child(
-                    theme_picker(config)
-                        .system_dark(system)
-                        .on_pick_wallpaper(|| {}),
-                )
-                .child(color_editor(config, true))
-                .child(layout_picker(config))
-                .child(font_picker(config).families(families()))
-        })
-        .collect()
+/// Every picker over `config`.
+fn pickers(config: RwSignal<UiConfig>) -> Container {
+    container()
+        .width(fill())
+        .child(appearance(config).families(families()))
+        // Each piece also alone, as an app may set it.
+        .child(mode_picker(config))
+        .child(theme_picker(config).on_pick_wallpaper(|| {}))
+        .child(color_editor(config, true))
+        .child(layout_picker(config))
+        .child(font_picker(config).families(families()))
 }
 
 /// A word as the marking translator gives it: its key and its arguments,
@@ -156,28 +147,47 @@ fn names() -> HashSet<String> {
 
 #[test]
 fn every_word_shown_is_asked_for_by_its_key() {
+    use guido::testing::Headless;
+
     let names = names();
     let mut shown = 0;
-    for config in configs() {
-        let texts = drawn(move || {
-            provide_translations(|key, args| Some(marked(key, args)));
-            container().children(pickers(create_signal(config)))
-        });
-        shown += texts.len();
-        for text in texts {
-            let marked = text.starts_with('«') && text.ends_with('»');
-            // An argument is a name, never words.
-            let arguments_are_names = || {
-                text.trim_matches(['«', '»'])
-                    .split('|')
-                    .skip(1)
-                    .all(|arg| arg.split_once('=').is_some_and(|(_, v)| names.contains(v)))
-            };
-            let hex = text.starts_with('#') && parse_hex(&text).is_some();
-            assert!(
-                (marked && arguments_are_names()) || names.contains(&text) || hex,
-                "{text:?} is shown in no language of the app's"
-            );
+    // The desktop's preference, said and not: only a headless app can say
+    // it, so without a GPU only its absence is drawn.
+    let mut h = Headless::new_or_skip();
+    let schemes = if h.is_some() {
+        &[ColorScheme::Dark, ColorScheme::NoPreference][..]
+    } else {
+        &[ColorScheme::NoPreference]
+    };
+    for &color_scheme in schemes {
+        if let Some(h) = &mut h {
+            // Named in full: this module's `Appearance` is the panel.
+            h.set_appearance(guido::appearance::Appearance {
+                color_scheme,
+                ..Default::default()
+            });
+        }
+        for config in configs() {
+            let texts = drawn(move || {
+                provide_translations(|key, args| Some(marked(key, args)));
+                pickers(create_signal(config))
+            });
+            shown += texts.len();
+            for text in texts {
+                let marked = text.starts_with('«') && text.ends_with('»');
+                // An argument is a name, never words.
+                let arguments_are_names = || {
+                    text.trim_matches(['«', '»'])
+                        .split('|')
+                        .skip(1)
+                        .all(|arg| arg.split_once('=').is_some_and(|(_, v)| names.contains(v)))
+                };
+                let hex = text.starts_with('#') && parse_hex(&text).is_some();
+                assert!(
+                    (marked && arguments_are_names()) || names.contains(&text) || hex,
+                    "{text:?} is shown in no language of the app's"
+                );
+            }
         }
     }
     assert!(shown > 100, "the pickers drew {shown} texts");
@@ -217,7 +227,7 @@ fn a_new_language_shows_in_place() {
             let builds = builds.clone();
             container().width(fill()).child(move || {
                 builds.set(builds.get() + 1);
-                appearance(config).system_dark(true).families(families())
+                appearance(config).families(families())
             })
         });
         h.configure(id, 400, 1400, 1.0);

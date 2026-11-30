@@ -287,7 +287,7 @@ mod tests {
     /// The `Ui` of `config` with its wallpaper as it is on the disk now.
     fn read_now(config: &UiConfig) -> Ui {
         let seeds = material::seeds(&config.wallpaper_path().unwrap()).unwrap();
-        config.with_wallpaper_colors(&seeds).ui(None)
+        config.with_wallpaper_colors(&seeds).ui()
     }
 
     fn config(path: &Path) -> UiConfig {
@@ -306,7 +306,7 @@ mod tests {
         let log = seen.clone();
         let id = h.surface(SurfaceConfig::new(), move || {
             let (config, log) = (config.clone(), log.clone());
-            create_effect(move || log.borrow_mut().push(config.ui(None)));
+            create_effect(move || log.borrow_mut().push(config.ui()));
             container()
         });
         h.configure(id, 10, 10, 1.0);
@@ -340,12 +340,12 @@ mod tests {
         let config = config(&path);
         let seen = mount(&mut h, config.clone());
         let seeds = material::seeds(&path).unwrap();
-        let read = config.with_wallpaper_colors(&seeds).ui(None);
+        let read = config.with_wallpaper_colors(&seeds).ui();
         wait(&mut h, || last(&seen) == read);
         // The theme first: nothing was read where the Ui was asked for.
         assert_eq!(
             *seen.borrow(),
-            [config.with_wallpaper_colors(&[]).ui(None), read]
+            [config.with_wallpaper_colors(&[]).ui(), read]
         );
         assert_eq!(picture(&path), Picture::Read(seeds));
         std::fs::remove_file(&path).ok();
@@ -417,11 +417,11 @@ mod tests {
         let config = config(&path);
         let read = read_now(&config);
         // Nothing read before: the first call has the colours already.
-        assert_eq!(config.ui_blocking(None), read);
+        assert_eq!(config.ui_blocking(), read);
         assert!(!reading());
         // A surface made now takes them at once, and nothing reads again.
         assert_eq!(*mount(&mut h, config.clone()).borrow(), [read]);
-        assert_eq!(config.ui_blocking(None), read);
+        assert_eq!(config.ui_blocking(), read);
         assert_eq!(reads(&path), 1, "read more than once");
         std::fs::remove_file(&path).ok();
     }
@@ -440,7 +440,7 @@ mod tests {
             // As an app does: the read, then a memo over the config signal.
             let config = create_signal(config(&path));
             config.with_untracked(|c| c.read_wallpaper_blocking());
-            let ui = create_memo(move || config.with(|c| c.ui(None)));
+            let ui = create_memo(move || config.with(|c| c.ui()));
             let log = log.clone();
             create_effect(move || log.borrow_mut().push(ui.get()));
             container()
@@ -461,7 +461,7 @@ mod tests {
             return;
         };
         let missing = temp("blocking-missing");
-        assert_eq!(config(&missing).ui_blocking(None), Ui::default());
+        assert_eq!(config(&missing).ui_blocking(), Ui::default());
         let Picture::Failed(why) = picture(&missing) else {
             panic!("a missing picture was read");
         };
@@ -486,13 +486,13 @@ mod tests {
         }
         repaint_green(&path);
         let green = read_now(&config);
-        assert_eq!(config.ui_blocking(None), green);
+        assert_eq!(config.ui_blocking(), green);
         assert!(!reading());
         // The frames run the thread's write: its blue lands nowhere.
         let seen = mount(&mut h, config.clone());
         h.step();
         assert_eq!(*seen.borrow(), [green]);
-        assert_eq!(config.ui(None), green);
+        assert_eq!(config.ui(), green);
         assert_eq!(reads(&path), 2);
         std::fs::remove_file(&path).ok();
     }
@@ -501,7 +501,7 @@ mod tests {
     fn a_blocking_read_needs_no_app() {
         let path = write_picture("no-app");
         let config = config(&path);
-        assert_eq!(config.ui_blocking(None), read_now(&config));
+        assert_eq!(config.ui_blocking(), read_now(&config));
         std::fs::remove_file(&path).ok();
     }
 }

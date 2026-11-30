@@ -52,9 +52,9 @@ use styletto::{Icon, themed};
 use styletto::components::list::row;
 use styletto::components::toggle::toggle;
 
-// The Ui as the config asks, and a wallpaper once it is read: worked out
-// once per change.
-let drawn = create_memo(move || config.with(|c| c.appearance.ui(system_dark.get())));
+// The Ui as the config asks, a wallpaper once it is read, and in auto mode
+// the side the desktop prefers: worked out once per change.
+let drawn = create_memo(move || config.with(|c| c.appearance.ui()));
 
 // Built again only when what sizes it changes; repainted in place on a new
 // palette. Or a fixed Ui, as Ui::default().
@@ -305,7 +305,7 @@ colour with Material Color Utilities.
 
 ## Appearance config
 
-With the `serde` feature, `UiConfig` reads this table and `ui(system_dark)`
+With the `serde` feature, `UiConfig` reads this table and `ui()`
 resolves it. Names match in any case; a wrong one is logged and left out.
 
 ```toml
@@ -324,7 +324,7 @@ light_accent = "peach"   # a side's own (dark_accent, light_accent) wins over it
 variant = "tonal-spot"   # for a seed or a wallpaper: vibrant, expressive, content, ...
 contrast = "standard"    # medium, high
 
-mode = "auto"            # light, dark, or as the system prefers
+mode = "auto"            # light, dark, or as the desktop prefers
 density = "default"      # compact, comfortable
 shape = "soft"           # square, round
 material = "translucent" # solid, glass
@@ -615,15 +615,23 @@ once; the app turns it into its `Ui` (and saves it) as it changes.
 | Component | Edits |
 |---|---|
 | `theme_picker` | where the colours come from (`Source`): a preset with, on a card for each side, its flavour and accent; a seed or a wallpaper, with its variant and contrast; or every colour by hand, in a `color_editor` for each side |
-| `mode_picker` | light, dark or as the system prefers, and which side of which theme that shows |
+| `mode_picker` | light, dark or as the desktop prefers, and which side of which theme that shows |
 | `color_editor` | one side's colours, by name, as hexes; one left empty is worked out |
 | `font_picker` | the sans and the mono family, among those installed, or the system's |
 | `layout_picker` | the density, the shape, the material and the motion |
 | `appearance` | all of them, in sections (theme and mode, layout, fonts) |
 
-What reaches the system stays the app's, and is handed in, so styletto
-needs no portal: what the system prefers, and a callback that opens a file
-chooser for a wallpaper and sets the path chosen. The font families
+What the desktop prefers, dark or light, comes from Guido's
+`appearance()`, read from the desktop portal: `UiConfig::ui` and the
+pickers follow it in `Mode::Auto`, and turn when the desktop does. Only a
+running `App` asks the desktop: a headless one, or a program with none,
+reads no preference, which `Auto` shows dark; a test says otherwise with
+`Headless::set_appearance`. An app whose first frame must already be on the
+desktop's side, as a lock screen, asks Guido's `App` to wait for it with
+`appearance_timeout`. Switching the desktop between dark and light is the
+app's: it writes the desktop's own setting, and every surface in `Auto`
+follows. Opening a file chooser stays the app's too: a callback opens one
+for a wallpaper and sets the path chosen. The font families
 installed (`Family`: a name, whether it is monospaced, whether it draws the
 semibold weight) are handed in as `families` too, or left out: the font
 picker then reads them itself with `installed_families()`, from Guido's
@@ -647,7 +655,7 @@ asked shares the one read. The theme picker reads the same store: it notes
 choose the one the sides are made of (`wallpaper_color`). Call them on the
 `App`'s thread. An app whose first frame must already be in the wallpaper's
 colours, as a lock screen or a greeter, or a program with no running `App`,
-as a one-off render, calls `config.ui_blocking(system_dark)` once, before it
+as a one-off render, calls `config.ui_blocking()` once, before it
 draws and not in a reactive closure: it reads a picture not read yet on the
 calling thread, which waits for it, and puts it in the same store, so the
 surfaces after it take it at once and nothing reads it again. A picture that
@@ -655,7 +663,11 @@ can't be read is logged and the theme shows, as with `ui`; without the
 `wallpaper` feature it is `ui`. An app whose `Ui` is a memo over the config
 calls `config.read_wallpaper_blocking()` instead, at the same moment (once,
 before it draws, outside the memo): the same read, building no `Ui`, so the
-memo's first run is already in the wallpaper's colours.
+memo's first run is already in the wallpaper's colours. The `Ui` of
+`ui_blocking` is fixed, and in `mode = "auto"` it is the side the desktop
+has when it is called (dark before the `App` runs, as no desktop is asked
+yet): a lock screen in `auto` keeps the memo, which follows the desktop,
+and sets Guido's `appearance_timeout` for a first frame on its side.
 A picture changed at the same path is read again with
 `config.update(UiConfig::reread_wallpaper)`, from the app's own file
 watcher (styletto watches no file) on the `App`'s thread, or on Enter over
@@ -676,15 +688,14 @@ use styletto::components::appearance::{appearance, mode_picker, theme_picker};
 
 let config = create_signal(UiConfig::default()); // or as the app loaded it
 appearance(config)
-    .system_dark(system_dark)
     .families(families)            // or left out: installed_families()
     .on_pick_wallpaper(move || chooser.send(()))
     .chooser_note(note);           // what the app's chooser said, if anything
 
 // A first-start step: only the theme and its mode.
 container()
-    .child(mode_picker(config).system_dark(system_dark))
-    .child(theme_picker(config).system_dark(system_dark));
+    .child(mode_picker(config))
+    .child(theme_picker(config));
 ```
 
 A preset's card sets its side's accent with `UiConfig::set_accent(light,

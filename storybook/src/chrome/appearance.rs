@@ -1,15 +1,13 @@
 //! What the stories are drawn with, and the page that chooses it: the
 //! library's appearance panel editing a `UiConfig`, beside a preview of what
 //! it makes, under the language styletto's words show in. The page hands
-//! the panel what reaches the system: the system's dark preference and a
-//! wallpaper chosen through the desktop portal, which the library reads;
-//! the panel finds the families installed itself, in Guido's list. The
+//! the panel a wallpaper chosen through the desktop portal, which the
+//! library reads; the panel finds the families installed itself, in Guido's
+//! list, and the desktop's dark or light in Guido's `appearance()`. The
 //! storybook's own chrome keeps the default.
 
 use std::path::PathBuf;
 
-use crate::system::color_scheme::{self, ColorScheme};
-use futures::StreamExt;
 use guido::prelude::*;
 use styletto::components::appearance::appearance;
 use styletto::components::button::{Variant, button};
@@ -70,8 +68,6 @@ fn chooser(config: WriteSignal<UiConfig>, note: WriteSignal<String>) -> Service<
 #[derive(Clone, Copy)]
 pub struct Appearance {
     config: RwSignal<UiConfig>,
-    /// What the system prefers: dark, light, or nothing said.
-    system: Signal<Option<bool>>,
     chooser: Service<()>,
     /// What the chooser said, until another wallpaper is set.
     chooser_note: RwSignal<String>,
@@ -102,7 +98,6 @@ impl Appearance {
         });
         Self {
             config,
-            system: system_dark(),
             chooser: chooser(config.writer(), chooser_note.writer()),
             chooser_note,
             backdrop,
@@ -117,33 +112,8 @@ impl Appearance {
     /// The config, the wallpaper in it showing as the theme while it is
     /// being read.
     pub fn ui(self) -> Ui {
-        let system = self.system.get();
-        self.config.with(|c| c.ui(system))
+        self.config.with(UiConfig::ui)
     }
-}
-
-/// The system's preference, from the desktop portal, as it changes.
-fn system_dark() -> Signal<Option<bool>> {
-    let dark = create_signal(None);
-    let writer = dark.writer();
-    create_service::<(), _, _>(move |_, _| async move {
-        let appearance = match color_scheme::Appearance::connect().await {
-            Ok(appearance) => appearance,
-            Err(err) => {
-                eprintln!("storybook: no colour scheme: {err}");
-                return;
-            }
-        };
-        let mut updates = std::pin::pin!(appearance.updates());
-        while let Some(scheme) = updates.next().await {
-            writer.set(match scheme {
-                ColorScheme::Dark => Some(true),
-                ColorScheme::Light => Some(false),
-                ColorScheme::NoPreference => None,
-            });
-        }
-    });
-    dark.read_only()
 }
 
 /// The settings on the left, what they make on the right, drawn with
@@ -176,7 +146,6 @@ pub fn page(a: Appearance, drawn: Memo<Ui>) -> Container {
                 )
                 .child(
                     appearance(a.config)
-                        .system_dark(a.system)
                         .on_pick_wallpaper(move || a.chooser.send(()))
                         .chooser_note(a.chooser_note),
                 ),

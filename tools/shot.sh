@@ -4,7 +4,8 @@
 #   tools/shot.sh <Group/Story> <out.png> [--size WxH] [--scale S] \
 #       [--set "Control=value"]... [--select TEXT] [--at MS] [--hover X,Y] [key=value]...
 # key=value are the keys of the [appearance] table (mode, density, shape,
-# material, motion, theme, ...); mode is dark unless given. e.g.
+# material, motion, theme, ...); mode is dark unless given; system=dark or
+# system=light is what the desktop prefers, which mode=auto follows. e.g.
 #   tools/shot.sh "Buttons/Button" /tmp/button.png mode=light density=compact
 set -e
 cd "$(dirname "$0")/.."
