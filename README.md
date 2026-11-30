@@ -83,7 +83,7 @@ Each choice moves the scales rather than setting numbers:
 | Choice | Values | What it does |
 |---|---|---|
 | `Density` | `Compact`, `Default`, `Comfortable` | moves type, controls, icons, tiles and space up to `S8` one step |
-| `Shape` | `Square`, `Soft`, `Round` | moves every radius one step; a pill stays a pill |
+| `Shape` | `Square`, `Soft`, `Round` | moves every radius one step, and with it a strip's corners; a pill stays a pill |
 | `Material` | `Solid`, `Translucent`, `Glass` | the island's opacity (1, 0.86, 0.75) and blur (0, 24, 48); the text on it darkens or lightens as far as it must to read with the island's opposite behind |
 | `Motion` | `Full`, `Reduced`, `None` | springs, fades only, or instant changes |
 | `Fonts` | `sans`, `mono` | the families, the system's by default |
@@ -142,8 +142,13 @@ its proportions. A tile step also sets its corners, the icon on it
 and the letter of an initial; an icon step sets the stroke of a ring.
 
 Corners: a box is a squircle (`radius::shape`, or `Radius::corners`), a pill
-or a circle is round (`radius::pill(height)`). A box around another takes
-`radius::around(inner, padding)`, so the curves stay concentric.
+or a circle is round (`radius::pill(height)`), whatever the shape: a
+control's pill, a toggle's track, a dot. A strip, as an island at rest or a
+bar's group, takes `radius::strip(height)`, which follows the shape: a box's
+corners at `MEDIUM` until twice that reaches the height, then round ends:
+a box in square (8, above 16 px), a rounded box in soft (16, above 32 px,
+so a compact bar's 28 px strip is a pill) and a pill in round. A box around another takes `radius::around(inner, padding)`, so
+the curves stay concentric.
 
 Fixed values: `stroke::HAIRLINE` 1, `RING` 1.5, `BOLD` 2, `HEAVY` 3;
 `opacity::DISABLED` 0.4, `RING` 0.7 (a field's ring in the accent),
@@ -412,7 +417,8 @@ with what comes out of it, the holder takes the edge,
 `edge(holder.merge_children(reach))`, what comes out takes the paint, and
 the island leaves its shadow to the holder with `.shadow(Shadows::none())`.
 A `satellite` is such a shape: it splits off the end of its host and merges
-back.
+back. It is a strip, its corners `radius::strip`'s, as its host's at rest
+should be.
 
 ## Icons
 

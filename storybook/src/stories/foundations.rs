@@ -182,8 +182,9 @@ pub fn scale(_: &Ctx) -> Container {
         }))
 }
 
-/// The corners: a box's at each step, continuous as a squircle's, and a
-/// pill's round ends.
+/// The corners: a box's at each step, continuous as a squircle's, a
+/// pill's round ends, and a strip's at a control's height, which follow
+/// the shape.
 pub fn radii(_: &Ctx) -> Container {
     let t = look();
     let steps = [
@@ -192,10 +193,10 @@ pub fn radii(_: &Ctx) -> Container {
         ("MEDIUM", radius::MEDIUM),
         ("LARGE", radius::LARGE),
     ];
-    let shape = move |corners: Corners, width: f32| {
+    let shape = move |corners: Corners, width: f32, height: f32| {
         container()
             .width(width)
-            .height(size::S20.px())
+            .height(height)
             .corners(corners)
             .background(t.eased(|c| c.surface2))
     };
@@ -204,12 +205,20 @@ pub fn radii(_: &Ctx) -> Container {
         .children(steps.into_iter().map(move |(name, step)| {
             named(
                 format!("{name} · {}", step.px()),
-                shape(step.corners(), size::S20.px()),
+                shape(step.corners(), size::S20.px(), size::S20.px()),
             )
         }))
         .child(named(
             "pill",
-            shape(radius::pill(size::S20.px()), size::S30.px()),
+            shape(radius::pill(size::S20.px()), size::S30.px(), size::S20.px()),
+        ))
+        .child(named(
+            "strip",
+            shape(
+                radius::strip(Size::Md.height()),
+                size::S30.px(),
+                Size::Md.height(),
+            ),
         ))
 }
 

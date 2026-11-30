@@ -179,7 +179,7 @@ pub fn satellite(ctx: &Ctx) -> Container {
                 if open.get() {
                     tokens::radius::LARGE.corners()
                 } else {
-                    tokens::radius::pill(ISLAND_HEIGHT)
+                    tokens::radius::strip(ISLAND_HEIGHT)
                 }
             })
             .transition(motion::spring()),
@@ -239,14 +239,14 @@ pub fn satellite(ctx: &Ctx) -> Container {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Shape {
     Seed,
-    Pill,
+    Strip,
     Card,
 }
 
-const SHAPES: &[&str] = &["Seed", "Pill", "Card"];
+const SHAPES: &[&str] = &["Seed", "Strip", "Card"];
 const GLOWS: &[&str] = &["None", "Accent", "Success", "Danger"];
 
-/// The island springing between a seed, a pill and a card, shaking, and
+/// The island springing between a seed, a strip and a card, shaking, and
 /// lit by a state.
 pub fn island(ctx: &Ctx) -> Container {
     let shape = ctx.choice("Shape", SHAPES, 1);
@@ -254,9 +254,9 @@ pub fn island(ctx: &Ctx) -> Container {
     let shakes = create_signal(0u32);
     let shook = ctx.action("shake");
     let t = look();
-    let shown = create_memo(move || [Shape::Seed, Shape::Pill, Shape::Card][shape.get()]);
+    let shown = create_memo(move || [Shape::Seed, Shape::Strip, Shape::Card][shape.get()]);
     let seed = space::S8.px();
-    let pill = Size::Md.height();
+    let strip = Size::Md.height();
     let inset = space::S3.px();
     container()
         .height(space::S60.px())
@@ -270,8 +270,8 @@ pub fn island(ctx: &Ctx) -> Container {
                 shown,
                 move |shown| match shown {
                     Shape::Seed => container().width(seed).height(seed),
-                    Shape::Pill => container()
-                        .height(pill)
+                    Shape::Strip => container()
+                        .height(strip)
                         .padding([0.0, space::S4.px()])
                         .layout(centered_row(space::S2.px()))
                         .child(icon(Icon::Music, icon_box::SMALL.px(), t.color(|c| c.text)))
@@ -286,7 +286,7 @@ pub fn island(ctx: &Ctx) -> Container {
                 },
                 move || match shown.get() {
                     Shape::Seed => tokens::radius::pill(seed),
-                    Shape::Pill => tokens::radius::pill(pill),
+                    Shape::Strip => tokens::radius::strip(strip),
                     Shape::Card => tokens::radius::shape(tokens::radius::around(
                         tokens::radius::SMALL.px(),
                         inset,

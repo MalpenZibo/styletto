@@ -45,7 +45,8 @@ impl Density {
     }
 }
 
-/// How round corners are: every radius moves one step; pills stay pills.
+/// How round corners are: every radius moves one step, and a strip's
+/// corners with it (`radius::strip`); pills stay pills.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(
     feature = "serde",
