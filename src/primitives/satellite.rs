@@ -31,7 +31,7 @@ pub fn satellite(
     paint(container())
         .width((move || Length::exact(outer())).transition(motion::spring()))
         .height(height)
-        .corners(radius::pill(height))
+        .corners(radius::strip(height))
         .padding([0.0, padding()])
         .translate(
             (move || {

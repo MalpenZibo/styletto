@@ -88,7 +88,8 @@ impl Radius {
 }
 
 /// Corner radii, doubling at each step. Boxes are squircles; pills and
-/// circles are round. A box around another gets its radius from
+/// circles are round, whatever the shape; a strip's corners follow it
+/// ([`strip`](radius::strip)). A box around another gets its radius from
 /// [`around`](radius::around), so the curves stay concentric.
 pub mod radius {
     use guido::prelude::Corners;
@@ -101,9 +102,23 @@ pub mod radius {
         Corners::squircle(radii)
     }
 
-    /// Round ends for a pill or circle `height` tall.
+    /// Round ends for a pill or circle `height` tall, whatever the shape.
     pub fn pill(height: f32) -> Corners {
         Corners::rounded(height / 2.0)
+    }
+
+    /// The corners of a strip `height` tall, as an island at rest or a
+    /// bar's group: they follow the shape, a box's at [`MEDIUM`] until
+    /// twice that reaches the height, then round ends. So a box in square
+    /// (8, above 16 px), a rounded box in soft (16, above 32 px, so a
+    /// compact bar's 28 px strip is a pill), a pill in round.
+    pub fn strip(height: f32) -> Corners {
+        let box_radius = MEDIUM.px();
+        if 2.0 * box_radius >= height {
+            pill(height)
+        } else {
+            shape(box_radius)
+        }
     }
 
     /// The radius of a box holding one of radius `inner`, `padding` in.
@@ -372,4 +387,31 @@ pub mod indicator {
     pub const DOT: f32 = 8.0;
     /// The current page's dot, stretched into a short pill.
     pub const CURRENT: f32 = 24.0;
+}
+
+#[cfg(test)]
+mod tests {
+    use guido::reactive::__internal::with_owner;
+
+    use super::radius;
+    use crate::ui::{Shape, Ui, provide_ui};
+
+    #[test]
+    fn a_strip_follows_the_shape_until_its_ends_meet() {
+        // A box's corners at MEDIUM (8, 16, 32), round ends once twice that
+        // reaches the height.
+        for (shape, height, want) in [
+            (Shape::Square, 36.0, radius::shape(8.0)),
+            (Shape::Soft, 36.0, radius::shape(16.0)),
+            (Shape::Round, 36.0, radius::pill(36.0)),
+            (Shape::Soft, 28.0, radius::pill(28.0)),
+            (Shape::Square, 16.0, radius::pill(16.0)),
+        ] {
+            let (strip, _scope) = with_owner(|| {
+                provide_ui(Ui::default().with_shape(shape));
+                radius::strip(height)
+            });
+            assert_eq!(strip, want, "{shape:?} at {height}");
+        }
+    }
 }
