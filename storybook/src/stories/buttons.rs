@@ -1,10 +1,9 @@
 use guido::prelude::*;
 use styletto::Icon;
-use styletto::components::button::{self, Fill, Variant, pill_text};
+use styletto::centered_row;
+use styletto::components::button::{self, Fill, Variant};
 use styletto::foundations::control::Size;
-use styletto::foundations::tokens::{icon as icon_box, size as space};
-use styletto::ui::active_ink;
-use styletto::{centered_row, icon, look};
+use styletto::foundations::tokens::size as space;
 
 use crate::stories::story::Ctx;
 
@@ -59,11 +58,13 @@ pub fn button(ctx: &Ctx) -> Container {
     })
 }
 
-/// As in the row under the island's resting one.
+/// As in the row under the island's resting one: workspaces to choose,
+/// and a date that, with nothing to open, only shows.
 pub fn bar_pill(ctx: &Ctx) -> Container {
     let active = ctx.choice("Active", &["Workspace 1", "Workspace 2", "None"], 0);
     let chosen = ctx.action_with::<usize>("on_press");
-    let t = look();
+    let opens = ctx.bool("Date opens a calendar", false);
+    let open = Callback::new(ctx.action("on_open"));
     container()
         .padding(space::S1.px())
         .layout(centered_row(space::S0_5.px()))
@@ -80,22 +81,16 @@ pub fn bar_pill(ctx: &Ctx) -> Container {
                             active.set(index);
                             chosen(index);
                         })
-                        .child(pill_text(name).active(on).bold(true))
-                        .child(icon(
-                            kind,
-                            icon_box::SMALL.px(),
-                            active_ink(on, t.color(|c| c.sub)),
-                        ))
+                        .icon(kind)
+                        .label(name)
+                        .bold(true)
                 }),
         )
         .child(
             button::pill()
-                .child(icon(
-                    Icon::Calendar,
-                    icon_box::SMALL.px(),
-                    t.color(|c| c.sub),
-                ))
-                .child(pill_text("Tuesday 20 October")),
+                .on_click(move || opens.get().then_some(open))
+                .icon(Icon::Calendar)
+                .label("Tuesday 20 October"),
         )
 }
 
@@ -104,7 +99,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use guido::prelude::*;
-    use styletto::components::button::{Variant, button};
+    use styletto::components::button::{self, Variant, button};
     use styletto::foundations::control::Size;
     use styletto::foundations::motion;
     use styletto::{Icon, look};
@@ -174,6 +169,47 @@ mod tests {
         busy.set(false);
         m.step();
         assert_eq!(m.click(8.0, 8.0), ["click", "toggle(true)"]);
+    }
+
+    #[test]
+    fn a_pill_with_nothing_to_do_neither_lights_up_nor_ripples() {
+        // A run of pixels along the pill's middle line: inside its round
+        // end, where its fill and the ripple from a press beside it show, or
+        // across its label.
+        let run = |m: &Mounted<()>, x: f32, n: usize| {
+            (0..n)
+                .map(|i| m.pixel(x + i as f32, 24.0))
+                .collect::<Vec<_>>()
+        };
+        for has_action in [false, true] {
+            let Some((mut m, ())) = Mounted::<()>::new(move |_| {
+                let shown = button::pill()
+                    .label("Tuesday")
+                    .on_click(move || has_action.then_some(Callback::new(|| {})));
+                (container().padding(10.0).child(shown), ())
+            }) else {
+                return;
+            };
+            let start = Instant::now();
+            let at = |ms: u64| start + Duration::from_millis(ms);
+            m.step_at(at(1000));
+            let (rest, quiet) = (run(&m, 14.0, 6), run(&m, 24.0, 40));
+            m.send_at(Event::mouse_move(24.0, 24.0), at(1100));
+            m.step_at(at(1600));
+            let (hovered, lifted) = (run(&m, 14.0, 6), run(&m, 24.0, 40));
+            m.send_at(Event::mouse_down(24.0, 24.0, MouseButton::Left), at(1700));
+            m.step_at(at(1800));
+            let pressed = run(&m, 14.0, 6);
+            // One with something to do lights up, its label with it, and
+            // ripples; one with nothing stays as it is.
+            assert_eq!(rest != hovered, has_action, "hover, action: {has_action}");
+            assert_eq!(quiet != lifted, has_action, "label, action: {has_action}");
+            assert_eq!(
+                hovered != pressed,
+                has_action,
+                "press, action: {has_action}"
+            );
+        }
     }
 
     #[test]

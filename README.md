@@ -402,7 +402,9 @@ A press (`pressable`) shrinks what it presses to one of three steps: a
 button or a small tile to `PRESS_SCALE` (0.95); a wide surface, as a wide
 tile, to `PRESS_SCALE_WIDE` (0.97), less, as a little already moves its ends
 a long way; a small target, as the icon box in a wide tile, to
-`PRESS_SCALE_INNER` (0.9), more, so its press shows.
+`PRESS_SCALE_INNER` (0.9), more, so its press shows. Its ripple plays only
+where the press is taken: the `on_click` goes on the container `pressable`
+returns, not on something inside it.
 
 ## The island
 
@@ -468,7 +470,7 @@ The modules of `components`:
 
 | Module | What |
 |---|---|
-| `button` | buttons, with a label, an icon or both, an action or a toggle as a tile is; `busy`, an arc spins in place of the content, the button keeping its size, still under the pointer and taking no press; the bar's pills; `pressable` |
+| `button` | buttons, with a label, an icon or both, an action or a toggle as a tile is; `busy`, an arc spins in place of the content, the button keeping its size, still under the pointer and taking no press; the bar's pills, inert with nothing to do; `pressable` |
 | `toggle`, `slider`, `input` | a switch, a slider and a slider row (to 100%, or past it to a max; a wheel notch, or a touchpad swipe as long, moves it by a step, 5% unless set; the row's chevron to more can come and go with the app's state), text and password fields |
 | `list` | rows (a checked one marks the choice in use; one in a tag's `Tone`, as warning or danger, has its title, icon, hover and press in that hue), sections, empty states, page headers with a subtitle, pages that slide and a page indicator for where a flow of them stands, a list that scrolls past a height with the theme's scrollbar |
 | `tile` | quick-settings tiles, wide and small; a wide one keeps one height, a title or subtitle that doesn't fit cut and sliding to show its end (a `marquee`), and tiles side by side in a `Flex::row()` are as tall as the tallest |
@@ -503,6 +505,21 @@ keeps, or not. `ui::active_fill(active, off)` and `active_ink(active, off)`
 are its fill and its ink: the accent and `accent.on` while on, `off` while
 not. A bar's `pill` is not a toggle: its `active` marks the one chosen (a
 workspace shown) and a press calls `on_click`, as a list row's `selected`.
+It draws its own `icon` and `label` (`bold` if asked, with tabular figures,
+ellipsized when too narrow), quiet at rest, lit up with the pill under the
+pointer and in `accent.on` while `active`; anything else it holds follows
+them as children, and keeps its own colours (a workspace's app pictures).
+With no `on_click` it is inert, a pill that only shows (a zone that opens
+nothing): it keeps its shape, `active` and `ring`, but nothing lights up or
+ripples.
+
+```rust
+use styletto::Icon;
+use styletto::components::button::pill;
+
+pill().active(shown).label("1").bold(true).on_click(move || focus(1));
+pill().icon(Icon::Calendar).label("Tuesday 20 October"); // shows, takes no press
+```
 
 A tag shows and takes no press. Its `Tone` tints it at `tint::STRONG`
 (`surface` while neutral), and `Tone::ink()` is the colour for what it
