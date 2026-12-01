@@ -251,8 +251,12 @@ fn content(
     children
 }
 
-/// A pill in a row of them, as under the island's resting row: clear until
-/// hovered.
+/// A pill in a row of them, as under the island's resting row: clear, and
+/// lit up under the pointer when it has something to do. Its icon and label,
+/// if given, are quiet and light up with it, in the accent's ink while
+/// `active`; anything else it holds follows them. With no `on_click` it is
+/// inert: it shows what it holds, and nothing lights up or ripples, so it
+/// doesn't read as a button that does nothing.
 #[component]
 pub fn pill(
     /// Fills it with the accent: the one chosen, as a workspace shown. A
@@ -261,16 +265,56 @@ pub fn pill(
     active: bool,
     /// A ring inside it, for attention.
     ring: Option<Color>,
-    #[prop(callback)] on_click: (),
+    /// First, before the label.
+    icon: Option<Icon>,
+    /// Its words, with tabular figures, ellipsized when too narrow; none
+    /// while empty.
+    label: String,
+    /// The label in the emphasised weight, as a workspace's number.
+    bold: bool,
+    /// What a press does; with none, the pill only shows.
+    #[prop(callback)]
+    on_click: (),
     #[prop(children)] children: (),
 ) -> impl Widget {
     let t = look();
     let size = Size::Sm;
+    // Still while there is nothing to do, following `on_click` as it comes
+    // and goes; lit up while the pointer is on one that does something.
+    let inert = create_memo(move || on_click.with(Option::is_none));
+    let over = create_signal(false);
+    let lit_up = move || !inert.get() && over.get();
     let fill = move |off: fn(&Palette) -> Color| t.color(switch(active, |c| c.accent.fill, off));
+    let (rest_fill, hover_fill) = (fill(|_| Color::TRANSPARENT), fill(|c| c.surface2));
+    let background = move || if lit_up() { hover_fill() } else { rest_fill() };
+    // As `pressed_unless` gives a busy button none.
+    let ripple = t.color(|c| c.ripple);
+    let ripple = move || {
+        if inert.get() {
+            Color::TRANSPARENT
+        } else {
+            ripple()
+        }
+    };
+    let ink = t.color(switch(
+        active,
+        |c| c.accent.on,
+        move |c| {
+            if lit_up() { c.text } else { c.sub }
+        },
+    ));
+    let (regular, emphasised) = (
+        LABEL_SMALL.resolve().weight,
+        LABEL_SMALL.em().resolve().weight,
+    );
+    // Whether each is there, so a new label or icon changes it in place
+    // rather than building it again.
+    let has_icon = create_memo(move || icon.with(Option::is_some));
+    let has_label = create_memo(move || !label.with(String::is_empty));
     pill_box(size)
-        .background(fill(|_| Color::TRANSPARENT).transition(motion::hover()))
-        .when_hovered(move |s| s.background(fill(|c| c.surface2)))
-        .when_pressed(move |s| s.ripple_with_color(t.color(|c| c.ripple)))
+        .background(background.transition(motion::hover()))
+        .when_pressed(move |s| s.ripple_with_color(ripple))
+        .on_hover(move |inside| over.set(inside))
         .shadow(motion::eased_color(move || {
             Shadow::new(
                 (0.0, 0.0),
@@ -282,38 +326,22 @@ pub fn pill(
         }))
         .on_click(on_click)
         .layout(centered_row(size.gap()))
+        .child(move || {
+            has_icon.get().then(|| {
+                let first = icon.get_untracked().unwrap_or(Icon::X);
+                icons::icon(move || icon.get().unwrap_or(first), size.icon(), ink)
+            })
+        })
+        .child(move || {
+            has_label.get().then(|| {
+                typed(label, LABEL_SMALL.tabular())
+                    .font_weight(move || if bold.get() { emphasised } else { regular })
+                    .text_box(TextEdge::Cap, TextEdge::Alphabetic)
+                    // As the icon eases, so the two light up together.
+                    .color(motion::eased_color(ink))
+                    .nowrap()
+                    .overflow(TextOverflow::Ellipsis)
+            })
+        })
         .children(children)
-}
-
-/// A pill's label: quiet until hovered, ellipsized when too narrow.
-#[component]
-pub fn pill_text(
-    #[prop(required)] text: String,
-    /// In the accent's ink, for an active pill.
-    active: bool,
-    /// The emphasised weight.
-    bold: bool,
-    /// Replaces the quiet colour.
-    ink: Option<Color>,
-) -> impl Widget {
-    let t = look();
-    let (regular, emphasised) = (
-        LABEL_SMALL.resolve().weight,
-        LABEL_SMALL.em().resolve().weight,
-    );
-    let lifted = t.color(switch(active, |c| c.accent.on, |c| c.text));
-    typed(text, LABEL_SMALL.tabular())
-        .font_weight(move || if bold.get() { emphasised } else { regular })
-        .text_box(TextEdge::Cap, TextEdge::Alphabetic)
-        .color(
-            t.color(switch(
-                active,
-                |c| c.accent.on,
-                move |c| ink.get().unwrap_or(c.sub),
-            ))
-            .transition(motion::hover()),
-        )
-        .when_hovered(move |s| s.color(lifted))
-        .nowrap()
-        .overflow(TextOverflow::Ellipsis)
 }
