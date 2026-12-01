@@ -402,7 +402,9 @@ A press (`pressable`) shrinks what it presses to one of three steps: a
 button or a small tile to `PRESS_SCALE` (0.95); a wide surface, as a wide
 tile, to `PRESS_SCALE_WIDE` (0.97), less, as a little already moves its ends
 a long way; a small target, as the icon box in a wide tile, to
-`PRESS_SCALE_INNER` (0.9), more, so its press shows.
+`PRESS_SCALE_INNER` (0.9), more, so its press shows. Its ripple plays only
+where the press is taken: the `on_click` goes on the container `pressable`
+returns, not on something inside it.
 
 ## The island
 

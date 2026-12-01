@@ -190,6 +190,8 @@ fn sized(label: Signal<String>, size: Size) -> Container {
 }
 
 /// Shared button behaviour: squish and ripple on press, fade when disabled.
+/// The ripple plays only where the press is taken, so the `on_click` goes on
+/// the container this returns.
 /// `pressed_scale` is a step of `motion`: [`motion::PRESS_SCALE`],
 /// [`motion::PRESS_SCALE_WIDE`] or [`motion::PRESS_SCALE_INNER`].
 pub fn pressable(base: Container, pressed_scale: f32) -> Container {
@@ -202,8 +204,7 @@ fn pressed_unless(
     pressed_scale: f32,
     still: impl Fn() -> bool + Copy + 'static,
 ) -> Container {
-    let t = look();
-    let ripple = t.color(|c| c.ripple);
+    let ripple = look().color(|c| c.ripple);
     base.scale(Scale::NONE.transition(motion::tactile()))
         .when_pressed(move |s| {
             s.scale(move || {
@@ -213,13 +214,9 @@ fn pressed_unless(
                     Scale::uniform(pressed_scale)
                 }
             })
-            .ripple_with_color(move || {
-                if still() {
-                    Color::TRANSPARENT
-                } else {
-                    ripple()
-                }
-            })
+            // Guido plays it only where a handler takes the press, which a
+            // busy button doesn't.
+            .ripple_with_color(ripple)
         })
         .opacity(1.0.transition(motion::hover()))
         .when_disabled(|s| s.opacity(opacity::DISABLED).scale(Scale::NONE))
@@ -287,15 +284,6 @@ pub fn pill(
     let fill = move |off: fn(&Palette) -> Color| t.color(switch(active, |c| c.accent.fill, off));
     let (rest_fill, hover_fill) = (fill(|_| Color::TRANSPARENT), fill(|c| c.surface2));
     let background = move || if lit_up() { hover_fill() } else { rest_fill() };
-    // As `pressed_unless` gives a busy button none.
-    let ripple = t.color(|c| c.ripple);
-    let ripple = move || {
-        if inert.get() {
-            Color::TRANSPARENT
-        } else {
-            ripple()
-        }
-    };
     let ink = t.color(switch(
         active,
         |c| c.accent.on,
@@ -313,7 +301,8 @@ pub fn pill(
     let has_label = create_memo(move || !label.with(String::is_empty));
     pill_box(size)
         .background(background.transition(motion::hover()))
-        .when_pressed(move |s| s.ripple_with_color(ripple))
+        // Guido plays it only while `on_click` takes the press.
+        .when_pressed(move |s| s.ripple_with_color(t.color(|c| c.ripple)))
         .on_hover(move |inside| over.set(inside))
         .shadow(motion::eased_color(move || {
             Shadow::new(
