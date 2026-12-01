@@ -428,7 +428,7 @@ one, copy its file there and add a line to the `icons!` table in
 `src/foundations/icons.rs`, with the optical factor `tools/optical.sh`
 gives it, if any.
 
-The SVG is read as it is, with two exceptions:
+The SVG is read as it is, with three exceptions:
 
 - `WifiZero`, `WifiLow` and `WifiHigh`, which leave `wifi`'s outer arcs
   out, are drawn with those arcs at `opacity::UNREACHED` of their ink, so a
@@ -436,6 +436,17 @@ The SVG is read as it is, with two exceptions:
   `WifiLockZero`, `WifiLockLow` and `WifiLockHigh`, a secured network's,
   are `wifi-lock` with the same arcs faint (an arc known by where it
   starts, the same in both files), the lock whole.
+- A device's charge, `KeyboardBattery`, `MouseBattery`, `HeadphonesBattery`,
+  `HeadsetBattery` and `GamepadBattery` with `Low`, `Medium` and `Full`
+  after them, is the device's own file with a bar on the right as tall as
+  the device, in the same 24 grid: 2 px wide in a 20 px box, a little
+  heavier than the stroke beside it, at `opacity::UNREACHED` and filled from
+  the foot to a third, two thirds or the whole, a battery's steps. A device
+  wider than the room left of the bar (a keyboard, a gamepad, headphones)
+  moves to the grid's left edge and is cut short on the right, 2 units from
+  the bar; a narrower one (a mouse) moves right to stand as far from it. A
+  device charging has no icon of its own: its level's ink says it
+  (`Level::Good`).
 - A glyph 20 wide or more and low reads a size smaller than the rest in a
   row, as a battery (22 by 14 of the 24 grid) beside a microphone (16 by
   22). It is drawn larger than its box about its centre, its stroke thinned
@@ -443,7 +454,8 @@ The SVG is read as it is, with two exceptions:
   camera or a gamepad, by 1.125 (`@ WIDE`) up to 18, as Wi-Fi, the
   volume icons, an eye or a keyboard. Icons that take each other's place
   keep one factor, whatever a narrower one measures: a level's, the eye and
-  the eye shut; the clouds stay as the taller weather icons are. Its box
+  the eye shut, a device with its charge and without; the clouds stay as
+  the taller weather icons are. Its box
   is wider by as much, so the gaps in a row stay even, and keeps its
   height, so a row keeps its own.
 
@@ -463,7 +475,7 @@ The modules of `components`:
 | `tooltip` | a short text that shows what its anchor says in full when the pointer rests on it, in an inverted bubble on a popup of its own (below its anchor, above at the screen's foot); it goes when the pointer leaves or presses any button, the press still reaching the anchor |
 | `tag` | read-only pills for a state, tinted by a `Tone` (neutral, accent, success, warning, danger), glowing if asked |
 | `badge` | dots, icon tiles |
-| `level` | `Level`, how a value stands, and its ink; the level indicator: the icon a value picks from a set, a ring filled to it, or an icon with a bar filled to it against it (a device's charge), its percentage beside it if asked |
+| `level` | `Level`, how a value stands, and its ink; the level indicator: the icon a value picks from a set, or a ring filled to it, its percentage beside it if asked |
 | `card` | level figures and stat cards coloured by their `Level` |
 | `progress`, `sparkline`, `roll` | bars, rings, recent samples, rolling digits |
 | `notification` | notifications, alone and grouped |
@@ -544,14 +556,13 @@ a warning and an alert; `Levels::WIFI` takes the nearest number of arcs,
 none below 17%, then one, two and three from 17, 50 and 83% (each icon
 draws the arcs it lacks faint, see Icons), and `Levels::WIFI_LOCK` the
 same for a secured network, a lock in the corner; `Levels::VOLUME` has no
-waves below 1%, one from 1% and two from 50%. With `glyph(Glyph::Ring)` a
-ring filled to the value, full from 100%, stands in the icon's place, in
-its box and ink, beside the same figure. With `glyph(Glyph::Bar)` the icon
-stays and a bar stands against it, with no gap so the two read as one
-icon: a heavy stroke wide, as tall as the icon's box, filled from the foot
-in the same ink, as a ring is. It is a device's charge: the device's
-icon given, with an empty set. A state off the scale takes its own icon
-in place of the set's, or of the ring:
+waves below 1%, one from 1% and two from 50%; `Levels::KEYBOARD_BATTERY`,
+`MOUSE_BATTERY`, `HEADPHONES_BATTERY`, `HEADSET_BATTERY` and
+`GAMEPAD_BATTERY` are a device's charge in a battery's steps, the device
+with its bar (see Icons). With `glyph(Glyph::Ring)` a ring filled to the
+value, full from 100%, stands in the icon's place, in its box and ink,
+beside the same figure. A state off the scale takes its own icon in place
+of the set's, or of the ring:
 
 ```rust
 use styletto::Icon;
@@ -563,7 +574,7 @@ level_indicator(Levels::BATTERY, 50.0).icon(Icon::BatteryCharging).level(Level::
 level_indicator(Levels::VOLUME, 0.0).icon(Icon::VolumeOff);
 level_indicator(Levels::WIFI, 70.0);
 level_indicator(Levels::WIFI_LOCK, 70.0);
-level_indicator(Levels(&[]), 55.0).icon(Icon::Mouse).glyph(Glyph::Bar).level(Level::below(55.0, 30.0, 15.0));
+level_indicator(Levels::MOUSE_BATTERY, 55.0).level(Level::below(55.0, 30.0, 15.0));
 ```
 
 A settings panel is made of three pieces, which the appearance controls

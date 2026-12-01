@@ -260,8 +260,7 @@ pub mod stroke {
     pub const RING: f32 = 1.5;
     /// A mark meant to be seen: a dot's ring, the urgent bar.
     pub const BOLD: f32 = 2.0;
-    /// A ring or a spinner in a large icon box; a level's bar beside its
-    /// icon.
+    /// A ring or a spinner in a large icon box.
     pub const HEAVY: f32 = 3.0;
 }
 

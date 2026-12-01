@@ -120,21 +120,33 @@ pub fn rolling(ctx: &Ctx) -> Container {
         )
 }
 
-const PRESETS: &[&str] = &["Battery", "Volume", "Wi-Fi", "Secured", "Mouse"];
-const PRESET_LEVELS: [Levels; 5] = [
+const PRESETS: &[&str] = &[
+    "Battery",
+    "Volume",
+    "Wi-Fi",
+    "Secured",
+    "Keyboard",
+    "Mouse",
+    "Headphones",
+    "Headset",
+    "Gamepad",
+];
+const PRESET_LEVELS: [Levels; 9] = [
     Levels::BATTERY,
     Levels::VOLUME,
     Levels::WIFI,
     Levels::WIFI_LOCK,
-    // A device's charge: no set, its icon given, the bar saying how full.
-    Levels(&[]),
+    Levels::KEYBOARD_BATTERY,
+    Levels::MOUSE_BATTERY,
+    Levels::HEADPHONES_BATTERY,
+    Levels::HEADSET_BATTERY,
+    Levels::GAMEPAD_BATTERY,
 ];
-// The presets, by their index in `PRESETS`.
+// The presets, by their index in `PRESETS`: a battery, a volume, and from
+// `DEVICES` on a device's charge.
 const BATTERY: usize = 0;
 const VOLUME: usize = 1;
-const MOUSE: usize = 4;
-const GLYPHS: &[&str] = &["Icon", "Ring", "Bar"];
-const GLYPH_OF: [Glyph; 3] = [Glyph::Icon, Glyph::Ring, Glyph::Bar];
+const DEVICES: usize = 4;
 const LEVELS: &[&str] = &["As the app decides", "Normal", "Good", "Warn", "Alert"];
 const LEVEL_CHOICES: [Option<Level>; 5] = [
     None,
@@ -152,28 +164,25 @@ const BATTERY_LEVELS: (f32, f32) = (30.0, 15.0);
 /// signal stay normal.
 fn decided(preset: usize, value: f32, charging: bool) -> Level {
     match preset {
-        BATTERY | MOUSE if charging => Level::Good,
-        BATTERY | MOUSE => Level::below(value, BATTERY_LEVELS.0, BATTERY_LEVELS.1),
+        BATTERY | DEVICES.. if charging => Level::Good,
+        BATTERY | DEVICES.. => Level::below(value, BATTERY_LEVELS.0, BATTERY_LEVELS.1),
         _ => Level::Normal,
     }
 }
 
-/// The icon of a state off the scale: a battery charging, a volume muted;
-/// a device's own, which its bar stands beside.
+/// The icon of a state off the scale: a battery charging, a volume muted.
 fn state_icon(preset: usize, charging: bool, muted: bool) -> Option<Icon> {
     match preset {
         BATTERY => charging.then_some(Icon::BatteryCharging),
         VOLUME => muted.then_some(Icon::VolumeOff),
-        MOUSE => Some(Icon::Mouse),
         _ => None,
     }
 }
 
-/// A value as the icon of its level, picked from a preset's set, as a
-/// ring, or as an icon with a bar, inked by a level the app decides.
-/// Charging applies to the battery and the mouse, muted to the volume.
-/// Below, every preset at a few values and in its states, the mouse's charge
-/// as a bar.
+/// A value as the icon of its level, picked from a preset's set, or as a
+/// ring, inked by a level the app decides. Charging applies to the battery
+/// and the devices, muted to the volume. Below, every preset at a few
+/// values and in its states.
 pub fn level_indicators(ctx: &Ctx) -> Container {
     let preset = ctx.choice("Preset", PRESETS, 0);
     let value = ctx.number("Value", 0.0..=100.0, 12.0);
@@ -181,10 +190,8 @@ pub fn level_indicators(ctx: &Ctx) -> Container {
     let muted = ctx.bool("Muted", false);
     let percent = ctx.bool("Show percentage", true);
     let level = ctx.choice("Level", LEVELS, 0);
-    let glyph = ctx.choice("Glyph", GLYPHS, 0);
-    let glyph = move || GLYPH_OF[glyph.get()];
-    // A device's charge is shown by its bar, whatever the control says.
-    let glyph_of = move |preset: usize| if preset == MOUSE { Glyph::Bar } else { glyph() };
+    let ring = ctx.bool("Ring", false);
+    let glyph = move || if ring.get() { Glyph::Ring } else { Glyph::Icon };
     let chosen = level_indicator(move || PRESET_LEVELS[preset.get()], value)
         .icon(move || state_icon(preset.get(), charging.get(), muted.get()))
         .level(move || {
@@ -192,7 +199,7 @@ pub fn level_indicators(ctx: &Ctx) -> Container {
                 .unwrap_or_else(|| decided(preset.get(), value.get(), charging.get()))
         })
         .percent(percent)
-        .glyph(move || glyph_of(preset.get()))
+        .glyph(glyph)
         .size(Size::Md);
     let gallery = |preset: usize, name: &'static str| {
         let at = move |value: f32, charging: bool, muted: bool| {
@@ -200,16 +207,16 @@ pub fn level_indicators(ctx: &Ctx) -> Container {
                 .icon(state_icon(preset, charging, muted))
                 .level(decided(preset, value, charging))
                 .percent(percent)
-                .glyph(move || glyph_of(preset))
+                .glyph(glyph)
         };
         let state = match preset {
-            BATTERY | MOUSE => Some(at(50.0, true, false)),
+            BATTERY | DEVICES.. => Some(at(50.0, true, false)),
             VOLUME => Some(at(0.0, false, true)),
             _ => None,
         };
         container()
             .layout(centered_row(space::S4.px()))
-            .child(container().width(space::S15.px()).child(caption(name)))
+            .child(container().width(space::S20.px()).child(caption(name)))
             .children([0.0, 12.0, 30.0, 60.0, 100.0].map(move |value| at(value, false, false)))
             .child(state)
     };

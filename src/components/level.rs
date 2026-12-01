@@ -5,10 +5,9 @@
 
 use guido::prelude::*;
 
-use crate::components::progress::{ring_arc, upright_bar};
+use crate::components::progress::ring_arc;
 use crate::foundations::control::Size;
 use crate::foundations::icons::{self, Icon};
-use crate::foundations::tokens::size as space;
 use crate::primitives::layout::centered_row;
 use crate::primitives::text::figure_text;
 use crate::theme::palette::Hue;
@@ -74,6 +73,19 @@ pub fn level_ink(level: Level) -> Color {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Levels(pub &'static [(f32, Icon)]);
 
+/// A battery's steps, from its empty, one-bar, two-bar and full icons (see
+/// [`Levels::BATTERY`]).
+macro_rules! battery_steps {
+    ($empty:ident, $low:ident, $medium:ident, $full:ident) => {
+        Levels(&[
+            (0.0, Icon::$empty),
+            (15.0, Icon::$low),
+            (100.0 / 3.0, Icon::$medium),
+            (200.0 / 3.0, Icon::$full),
+        ])
+    };
+}
+
 impl Levels {
     /// A battery's charge, its bars rounded up: a bar stays while there is
     /// charge in its third. Empty below 15%, one bar of three from 15%, two
@@ -82,12 +94,44 @@ impl Levels {
     /// the level is normal; this way one bar falls about where a battery is
     /// a warning (30% or less, as an app usually colours it) and the empty
     /// one where it is an alert (15% or less).
-    pub const BATTERY: Levels = Levels(&[
-        (0.0, Icon::Battery),
-        (15.0, Icon::BatteryLow),
-        (100.0 / 3.0, Icon::BatteryMedium),
-        (200.0 / 3.0, Icon::BatteryFull),
-    ]);
+    pub const BATTERY: Levels = battery_steps!(Battery, BatteryLow, BatteryMedium, BatteryFull);
+
+    /// A keyboard's charge, in a battery's steps: the keyboard with a bar
+    /// against it, filled to the step (see the README's Icons).
+    pub const KEYBOARD_BATTERY: Levels = battery_steps!(
+        KeyboardBattery,
+        KeyboardBatteryLow,
+        KeyboardBatteryMedium,
+        KeyboardBatteryFull
+    );
+    /// A mouse's charge, as [`KEYBOARD_BATTERY`](Self::KEYBOARD_BATTERY).
+    pub const MOUSE_BATTERY: Levels = battery_steps!(
+        MouseBattery,
+        MouseBatteryLow,
+        MouseBatteryMedium,
+        MouseBatteryFull
+    );
+    /// Headphones' charge, as [`KEYBOARD_BATTERY`](Self::KEYBOARD_BATTERY).
+    pub const HEADPHONES_BATTERY: Levels = battery_steps!(
+        HeadphonesBattery,
+        HeadphonesBatteryLow,
+        HeadphonesBatteryMedium,
+        HeadphonesBatteryFull
+    );
+    /// A headset's charge, as [`KEYBOARD_BATTERY`](Self::KEYBOARD_BATTERY).
+    pub const HEADSET_BATTERY: Levels = battery_steps!(
+        HeadsetBattery,
+        HeadsetBatteryLow,
+        HeadsetBatteryMedium,
+        HeadsetBatteryFull
+    );
+    /// A gamepad's charge, as [`KEYBOARD_BATTERY`](Self::KEYBOARD_BATTERY).
+    pub const GAMEPAD_BATTERY: Levels = battery_steps!(
+        GamepadBattery,
+        GamepadBatteryLow,
+        GamepadBatteryMedium,
+        GamepadBatteryFull
+    );
 
     /// A volume: no waves while silent (below 1%), one wave from 1%, two
     /// from 50% (past 100% too, amplified).
@@ -135,27 +179,21 @@ pub enum Glyph {
     Icon,
     /// A ring filled to the value, full from 100%.
     Ring,
-    /// The icon, and against it a bar as tall as its box, filled from the
-    /// foot to the value: a device's charge beside its icon.
-    Bar,
 }
 
-/// A value as an icon from its set, chosen by the value, as a ring filled
-/// to it, or as an icon with a bar filled to it against it (`glyph`), and
-/// optionally its percentage beside it, all in the ink of its level. The
-/// ring takes the icon's box, so it and the icon differ only in the glyph.
+/// A value as an icon from its set, chosen by the value, or as a ring
+/// filled to it (`glyph`), and optionally its percentage beside it, all in
+/// the ink of its level. The ring takes the icon's box, so the two glyphs
+/// differ only in the glyph.
 ///
 /// A state off the scale takes its own icon in place of the set's, or of
 /// the ring: a battery charging (`Icon::BatteryCharging`, with
 /// `Level::Good`), a volume muted (`Icon::VolumeOff`), a Wi-Fi off
 /// (`Icon::WifiOff`). These are drawn the set's size; another icon given
-/// may be drawn a little larger or smaller (see the README's Icons). The
-/// bar stays beside an icon given: a device's charge is its icon, given
-/// with an empty set (`Levels(&[])`, as the icon is the app's to pick at
-/// run time), and the bar.
+/// may be drawn a little larger or smaller (see the README's Icons).
 ///
-/// With an empty set, no ring, no bar and no icon given it draws no glyph:
-/// the percentage alone if asked, else nothing.
+/// With an empty set, no ring and no icon given it draws no glyph: the
+/// percentage alone if asked, else nothing.
 #[component]
 pub fn level_indicator(
     #[prop(required)] levels: Levels,
@@ -163,11 +201,9 @@ pub fn level_indicator(
     #[prop(required)]
     value: f32,
     level: Level,
-    /// The set's icon, a ring, or an icon with a bar; `levels` is not used
-    /// with the ring.
+    /// The set's icon, or a ring; `levels` is not used with the ring.
     glyph: Glyph,
-    /// In place of the one `levels` picks: a state's, or a device's beside
-    /// its bar.
+    /// In place of the one `levels` picks.
     icon: Option<Icon>,
     /// Shows the value beside the glyph.
     percent: bool,
@@ -183,24 +219,16 @@ pub fn level_indicator(
     // spring) only when it gives way to a state icon or back.
     let kind = create_memo(move || icon.get().or_else(|| levels.get().icon(value.get())));
     let ring = create_memo(move || glyph.get() == Glyph::Ring && icon.get().is_none());
-    let bar = create_memo(move || glyph.get() == Glyph::Bar);
-    let fill = move || value.get() / 100.0;
     container()
         .layout(centered_row(size.gap()))
-        .child(
-            // The bar is the glyph's: against the icon's box, no gap, so the
-            // two read as one icon.
-            container()
-                .layout(centered_row(space::S0.px()))
-                .child(move || {
-                    if ring.get() {
-                        Some(container().child(ring_arc(fill, ink, size.icon_step())))
-                    } else {
-                        kind.get().map(|kind| icons::icon(kind, size.icon(), ink))
-                    }
-                })
-                .child(move || bar.get().then(|| upright_bar(fill, ink, size.icon()))),
-        )
+        .child(move || {
+            if ring.get() {
+                let fill = move || value.get() / 100.0;
+                Some(container().child(ring_arc(fill, ink, size.icon_step())))
+            } else {
+                kind.get().map(|kind| icons::icon(kind, size.icon(), ink))
+            }
+        })
         .child(move || {
             percent.get().then(|| {
                 figure_text(
@@ -252,6 +280,15 @@ mod tests {
         assert_eq!(Levels::VOLUME.icon(150.0), Some(Icon::Volume));
         assert_eq!(Levels::WIFI.icon(70.0), Some(Icon::WifiHigh));
         assert_eq!(Levels::WIFI_LOCK.icon(70.0), Some(Icon::WifiLockHigh));
+        // A device's charge steps as a battery's.
+        for (charge, icon) in [
+            (14.9, Icon::MouseBattery),
+            (15.0, Icon::MouseBatteryLow),
+            (46.0, Icon::MouseBatteryMedium),
+            (67.0, Icon::MouseBatteryFull),
+        ] {
+            assert_eq!(Levels::MOUSE_BATTERY.icon(charge), Some(icon), "{charge}%");
+        }
         // Below the first start, or not a number, the first.
         assert_eq!(Levels::WIFI.icon(-5.0), Some(Icon::WifiZero));
         assert_eq!(Levels::WIFI.icon(f32::NAN), Some(Icon::WifiZero));
@@ -265,6 +302,11 @@ mod tests {
             Levels::VOLUME,
             Levels::WIFI,
             Levels::WIFI_LOCK,
+            Levels::KEYBOARD_BATTERY,
+            Levels::MOUSE_BATTERY,
+            Levels::HEADPHONES_BATTERY,
+            Levels::HEADSET_BATTERY,
+            Levels::GAMEPAD_BATTERY,
         ] {
             let first = steps[0].1.optical();
             assert!(steps.iter().all(|&(_, icon)| icon.optical() == first));
@@ -290,6 +332,11 @@ mod tests {
             Levels::VOLUME,
             Levels::WIFI,
             Levels::WIFI_LOCK,
+            Levels::KEYBOARD_BATTERY,
+            Levels::MOUSE_BATTERY,
+            Levels::HEADPHONES_BATTERY,
+            Levels::HEADSET_BATTERY,
+            Levels::GAMEPAD_BATTERY,
         ] {
             assert!(!steps.is_empty());
             assert!(steps.windows(2).all(|pair| pair[0].0 < pair[1].0));

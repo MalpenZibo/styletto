@@ -49,7 +49,8 @@ icons! {
     AudioLines => "audio-lines",
     // A family keeps one factor, so a level's icon doesn't change size as
     // it changes, whatever a narrower member measures: the batteries',
-    // the volume icons', the Wi-Fi ones', the eye and the eye shut.
+    // the volume icons', the Wi-Fi ones', the eye and the eye shut; a
+    // device's charge its device's.
     Battery => "battery" @ WIDEST,
     BatteryCharging => "battery-charging" @ WIDEST,
     BatteryFull => "battery-full" @ WIDEST,
@@ -98,15 +99,31 @@ icons! {
     Fingerprint => "fingerprint",
     Folder => "folder",
     Gamepad => "gamepad" @ WIDEST,
+    GamepadBattery => "gamepad" @ WIDEST,
+    GamepadBatteryFull => "gamepad" @ WIDEST,
+    GamepadBatteryLow => "gamepad" @ WIDEST,
+    GamepadBatteryMedium => "gamepad" @ WIDEST,
     Gauge => "gauge" @ WIDE,
     Globe => "globe",
     Grid => "layout-grid",
     HardDrive => "hard-drive" @ WIDE,
     Headphones => "headphones",
+    HeadphonesBattery => "headphones",
+    HeadphonesBatteryFull => "headphones",
+    HeadphonesBatteryLow => "headphones",
+    HeadphonesBatteryMedium => "headphones",
     Headset => "headset",
+    HeadsetBattery => "headset",
+    HeadsetBatteryFull => "headset",
+    HeadsetBatteryLow => "headset",
+    HeadsetBatteryMedium => "headset",
     HeartPulse => "heart-pulse",
     Image => "image",
     Keyboard => "keyboard" @ WIDE,
+    KeyboardBattery => "keyboard" @ WIDE,
+    KeyboardBatteryFull => "keyboard" @ WIDE,
+    KeyboardBatteryLow => "keyboard" @ WIDE,
+    KeyboardBatteryMedium => "keyboard" @ WIDE,
     Leaf => "leaf",
     Lightbulb => "lightbulb",
     LightbulbOff => "lightbulb-off",
@@ -119,6 +136,10 @@ icons! {
     Monitor => "monitor",
     Moon => "moon",
     Mouse => "mouse",
+    MouseBattery => "mouse",
+    MouseBatteryFull => "mouse",
+    MouseBatteryLow => "mouse",
+    MouseBatteryMedium => "mouse",
     Music => "music",
     Network => "network",
     NumLock => "numbers",
@@ -188,16 +209,85 @@ fn start(line: &str) -> Option<&str> {
     Some(&d[..end])
 }
 
+/// The width of a device's charge bar on Lucide's 24 grid: 2 px in a 20 px
+/// box, a little heavier than the stroke beside it so it reads as a level.
+const BAR: f32 = 2.4;
+/// Between a device, cut short on the right, and its bar.
+const BAR_GAP: f32 = 2.0;
+/// Where Lucide's ink ends on the right of its grid.
+const INK_END: f32 = 23.0;
+
+/// The devices with a charge: each with its ink on Lucide's grid, its
+/// stroke included, as `tools/optical.sh` prints it (width, height, and
+/// from where on the left and the top), and its icons empty, a third full,
+/// two thirds and full, a battery's steps.
+const CHARGED: [(Icon, [f32; 4], [Icon; 4]); 5] = [
+    (
+        Icon::Gamepad,
+        [22.0, 14.0, 1.0, 5.0],
+        [
+            Icon::GamepadBattery,
+            Icon::GamepadBatteryLow,
+            Icon::GamepadBatteryMedium,
+            Icon::GamepadBatteryFull,
+        ],
+    ),
+    (
+        Icon::Headphones,
+        [20.0, 20.0, 2.0, 2.0],
+        [
+            Icon::HeadphonesBattery,
+            Icon::HeadphonesBatteryLow,
+            Icon::HeadphonesBatteryMedium,
+            Icon::HeadphonesBatteryFull,
+        ],
+    ),
+    (
+        Icon::Headset,
+        [20.0, 22.0, 2.0, 1.0],
+        [
+            Icon::HeadsetBattery,
+            Icon::HeadsetBatteryLow,
+            Icon::HeadsetBatteryMedium,
+            Icon::HeadsetBatteryFull,
+        ],
+    ),
+    (
+        Icon::Keyboard,
+        [22.0, 18.0, 1.0, 3.0],
+        [
+            Icon::KeyboardBattery,
+            Icon::KeyboardBatteryLow,
+            Icon::KeyboardBatteryMedium,
+            Icon::KeyboardBatteryFull,
+        ],
+    ),
+    (
+        Icon::Mouse,
+        [16.0, 22.0, 4.0, 1.0],
+        [
+            Icon::MouseBattery,
+            Icon::MouseBatteryLow,
+            Icon::MouseBatteryMedium,
+            Icon::MouseBatteryFull,
+        ],
+    ),
+];
+
 impl Icon {
     /// Its SVG, and for an icon that shows a level by leaving parts of its
     /// shape out, the parts it leaves out at [`opacity::UNREACHED`]: a
     /// Wi-Fi signal's lower levels are drawn on `wifi`, a secured one's on
     /// `wifi-lock`, with the outer arcs the level lacks faint, so every
     /// level fills the same box. A battery's or a volume's keep their
-    /// outline and need none.
+    /// outline and need none. A device's charge is drawn by
+    /// [`charged`](Self::charged).
     ///
     /// [`opacity::UNREACHED`]: tokens::opacity::UNREACHED
     fn drawn(self) -> String {
+        if let Some((ink, charge)) = self.charge() {
+            return self.charged(ink, charge);
+        }
         // The whole glyph a level is drawn on, and the Wi-Fi level it shows.
         let (whole, level) = match self {
             Icon::WifiZero | Icon::WifiLow | Icon::WifiHigh => (Icon::Wifi, self),
@@ -222,6 +312,56 @@ impl Icon {
             })
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// For a device's charge, the device's ink (as in [`CHARGED`]) and how
+    /// full its bar is, from 0 to 1.
+    fn charge(self) -> Option<([f32; 4], f32)> {
+        CHARGED.iter().find_map(|&(_, ink, steps)| {
+            let step = steps.iter().position(|&icon| icon == self)?;
+            Some((ink, step as f32 / 3.0))
+        })
+    }
+
+    /// A device with its charge, in the same 24 grid as every icon: its
+    /// file's device, and on the right a bar as tall as it, faint as a
+    /// Wi-Fi's missing arcs and filled from the foot to `charge`. A device
+    /// narrow enough moves right, to stand `BAR_GAP` from the bar; a wider
+    /// one moves to the grid's left edge and is cut short `BAR_GAP` from
+    /// it. The bar's width is kept whatever the
+    /// [`optical`](Self::optical) factor, which draws it larger.
+    fn charged(self, [wide, height, left, top]: [f32; 4], charge: f32) -> String {
+        let svg = self.svg();
+        let open = svg
+            .find("<svg")
+            .and_then(|at| svg[at..].find('>').map(|end| at + end + 1));
+        let (Some(open), Some(close)) = (open, svg.rfind("</svg>")) else {
+            return svg.to_string();
+        };
+        let width = BAR / self.optical();
+        let bar = INK_END - width;
+        let cut = bar - BAR_GAP;
+        let shift = if wide <= cut - 1.0 {
+            cut - (left + wide)
+        } else {
+            1.0 - left
+        };
+        let foot = top + height;
+        let filled = height * charge;
+        let round = width / 2.0;
+        let faint = tokens::opacity::UNREACHED;
+        let mut drawn = format!(
+            r#"{head}<defs><clipPath id="cut"><rect width="{cut}" height="24"/></clipPath></defs><g clip-path="url(#cut)"><g transform="translate({shift} 0)">{body}</g></g><rect x="{bar}" y="{top}" width="{width}" height="{height}" rx="{round}" fill="currentColor" fill-opacity="{faint}" stroke="none"/>"#,
+            head = &svg[..open],
+            body = &svg[open..close],
+        );
+        if filled > 0.0 {
+            drawn += &format!(
+                r#"<rect x="{bar}" y="{y}" width="{width}" height="{filled}" rx="{round}" fill="currentColor" stroke="none"/>"#,
+                y = foot - filled,
+            );
+        }
+        drawn + "</svg>"
     }
 
     /// The SVG handed to Guido: [`drawn`](Self::drawn), white so a tint
@@ -372,7 +512,7 @@ pub fn artwork(
 
 #[cfg(test)]
 mod tests {
-    use super::Icon;
+    use super::{BAR, CHARGED, Icon};
 
     #[test]
     fn every_icon_is_a_lucide_line_icon() {
@@ -411,6 +551,29 @@ mod tests {
             Icon::VolumeLow,
         ] {
             assert_eq!(icon.drawn(), icon.svg(), "{icon:?}");
+        }
+    }
+
+    #[test]
+    fn a_devices_charge_is_the_device_cut_short_and_a_bar() {
+        for (device, _, steps) in CHARGED {
+            for (step, icon) in steps.into_iter().enumerate() {
+                let drawn = icon.drawn();
+                // Its device's drawing, every shape of it, under the cut.
+                assert!(drawn.contains(r#"clip-path="url(#cut)""#), "{icon:?}");
+                let shapes = device.svg().lines().map(str::trim);
+                for shape in shapes.filter(|line| line.ends_with("/>")) {
+                    assert!(drawn.contains(shape), "{icon:?}: {shape}");
+                }
+                // The track, and the fill once there is charge.
+                let bars = drawn.matches(r#"stroke="none""#).count();
+                assert_eq!(bars, if step == 0 { 1 } else { 2 }, "{icon:?}");
+                // In its device's family; drawn larger, its bar narrower on
+                // the grid, as wide once drawn.
+                assert_eq!(icon.optical(), device.optical(), "{icon:?}");
+                let width = format!(r#"width="{}""#, BAR / device.optical());
+                assert!(drawn.contains(&width), "{icon:?}");
+            }
         }
     }
 
