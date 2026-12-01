@@ -1,6 +1,6 @@
 # Icons
 
-[Lucide](https://lucide.dev) icons, unmodified, from `lucide-static` 1.61.0.
+[Lucide](https://lucide.dev) icons, unmodified, from `lucide-static` 1.85.0.
 Licensed under ISC, with some icons derived from Feather under MIT: see
 [LICENSE](LICENSE).
 

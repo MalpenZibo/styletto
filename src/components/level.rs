@@ -73,6 +73,19 @@ pub fn level_ink(level: Level) -> Color {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Levels(pub &'static [(f32, Icon)]);
 
+/// A battery's steps, from its empty, one-bar, two-bar and full icons (see
+/// [`Levels::BATTERY`]).
+macro_rules! battery_steps {
+    ($empty:ident, $low:ident, $medium:ident, $full:ident) => {
+        Levels(&[
+            (0.0, Icon::$empty),
+            (15.0, Icon::$low),
+            (100.0 / 3.0, Icon::$medium),
+            (200.0 / 3.0, Icon::$full),
+        ])
+    };
+}
+
 impl Levels {
     /// A battery's charge, its bars rounded up: a bar stays while there is
     /// charge in its third. Empty below 15%, one bar of three from 15%, two
@@ -81,12 +94,44 @@ impl Levels {
     /// the level is normal; this way one bar falls about where a battery is
     /// a warning (30% or less, as an app usually colours it) and the empty
     /// one where it is an alert (15% or less).
-    pub const BATTERY: Levels = Levels(&[
-        (0.0, Icon::Battery),
-        (15.0, Icon::BatteryLow),
-        (100.0 / 3.0, Icon::BatteryMedium),
-        (200.0 / 3.0, Icon::BatteryFull),
-    ]);
+    pub const BATTERY: Levels = battery_steps!(Battery, BatteryLow, BatteryMedium, BatteryFull);
+
+    /// A keyboard's charge, in a battery's steps: the keyboard with a bar
+    /// against it, filled to the step (see the README's Icons).
+    pub const KEYBOARD_BATTERY: Levels = battery_steps!(
+        KeyboardBattery,
+        KeyboardBatteryLow,
+        KeyboardBatteryMedium,
+        KeyboardBatteryFull
+    );
+    /// A mouse's charge, as [`KEYBOARD_BATTERY`](Self::KEYBOARD_BATTERY).
+    pub const MOUSE_BATTERY: Levels = battery_steps!(
+        MouseBattery,
+        MouseBatteryLow,
+        MouseBatteryMedium,
+        MouseBatteryFull
+    );
+    /// Headphones' charge, as [`KEYBOARD_BATTERY`](Self::KEYBOARD_BATTERY).
+    pub const HEADPHONES_BATTERY: Levels = battery_steps!(
+        HeadphonesBattery,
+        HeadphonesBatteryLow,
+        HeadphonesBatteryMedium,
+        HeadphonesBatteryFull
+    );
+    /// A headset's charge, as [`KEYBOARD_BATTERY`](Self::KEYBOARD_BATTERY).
+    pub const HEADSET_BATTERY: Levels = battery_steps!(
+        HeadsetBattery,
+        HeadsetBatteryLow,
+        HeadsetBatteryMedium,
+        HeadsetBatteryFull
+    );
+    /// A gamepad's charge, as [`KEYBOARD_BATTERY`](Self::KEYBOARD_BATTERY).
+    pub const GAMEPAD_BATTERY: Levels = battery_steps!(
+        GamepadBattery,
+        GamepadBatteryLow,
+        GamepadBatteryMedium,
+        GamepadBatteryFull
+    );
 
     /// A volume: no waves while silent (below 1%), one wave from 1%, two
     /// from 50% (past 100% too, amplified).
@@ -103,6 +148,15 @@ impl Levels {
         (17.0, Icon::WifiLow),
         (50.0, Icon::WifiHigh),
         (83.0, Icon::Wifi),
+    ]);
+
+    /// A secured Wi-Fi network's signal: as [`WIFI`](Self::WIFI), a lock
+    /// in the corner.
+    pub const WIFI_LOCK: Levels = Levels(&[
+        (0.0, Icon::WifiLockZero),
+        (17.0, Icon::WifiLockLow),
+        (50.0, Icon::WifiLockHigh),
+        (83.0, Icon::WifiLock),
     ]);
 
     /// The icon for `value`: the last one whose start it reached, or the
@@ -225,6 +279,16 @@ mod tests {
         assert_eq!(Levels::VOLUME.icon(30.0), Some(Icon::VolumeLow));
         assert_eq!(Levels::VOLUME.icon(150.0), Some(Icon::Volume));
         assert_eq!(Levels::WIFI.icon(70.0), Some(Icon::WifiHigh));
+        assert_eq!(Levels::WIFI_LOCK.icon(70.0), Some(Icon::WifiLockHigh));
+        // A device's charge steps as a battery's.
+        for (charge, icon) in [
+            (14.9, Icon::MouseBattery),
+            (15.0, Icon::MouseBatteryLow),
+            (46.0, Icon::MouseBatteryMedium),
+            (67.0, Icon::MouseBatteryFull),
+        ] {
+            assert_eq!(Levels::MOUSE_BATTERY.icon(charge), Some(icon), "{charge}%");
+        }
         // Below the first start, or not a number, the first.
         assert_eq!(Levels::WIFI.icon(-5.0), Some(Icon::WifiZero));
         assert_eq!(Levels::WIFI.icon(f32::NAN), Some(Icon::WifiZero));
@@ -233,7 +297,17 @@ mod tests {
     #[test]
     fn a_sets_icons_are_drawn_one_size() {
         // Its icons swap as the value changes: they keep one optical factor.
-        for Levels(steps) in [Levels::BATTERY, Levels::VOLUME, Levels::WIFI] {
+        for Levels(steps) in [
+            Levels::BATTERY,
+            Levels::VOLUME,
+            Levels::WIFI,
+            Levels::WIFI_LOCK,
+            Levels::KEYBOARD_BATTERY,
+            Levels::MOUSE_BATTERY,
+            Levels::HEADPHONES_BATTERY,
+            Levels::HEADSET_BATTERY,
+            Levels::GAMEPAD_BATTERY,
+        ] {
             let first = steps[0].1.optical();
             assert!(steps.iter().all(|&(_, icon)| icon.optical() == first));
         }
@@ -241,6 +315,8 @@ mod tests {
         assert_eq!(Icon::BatteryCharging.optical(), Icon::BatteryFull.optical());
         assert_eq!(Icon::VolumeOff.optical(), Icon::Volume.optical());
         assert_eq!(Icon::WifiOff.optical(), Icon::Wifi.optical());
+        // A network secured or not in one list.
+        assert_eq!(Icon::WifiLock.optical(), Icon::Wifi.optical());
     }
 
     #[test]
@@ -251,7 +327,17 @@ mod tests {
 
     #[test]
     fn every_preset_rises() {
-        for Levels(steps) in [Levels::BATTERY, Levels::VOLUME, Levels::WIFI] {
+        for Levels(steps) in [
+            Levels::BATTERY,
+            Levels::VOLUME,
+            Levels::WIFI,
+            Levels::WIFI_LOCK,
+            Levels::KEYBOARD_BATTERY,
+            Levels::MOUSE_BATTERY,
+            Levels::HEADPHONES_BATTERY,
+            Levels::HEADSET_BATTERY,
+            Levels::GAMEPAD_BATTERY,
+        ] {
             assert!(!steps.is_empty());
             assert!(steps.windows(2).all(|pair| pair[0].0 < pair[1].0));
         }
