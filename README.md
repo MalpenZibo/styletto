@@ -423,7 +423,7 @@ should be.
 ## Icons
 
 [Lucide](https://lucide.dev) icons, the unmodified SVG files of
-`lucide-static` 1.61.0 in [`icons/`](icons), under Lucide's licence. To add
+`lucide-static` 1.85.0 in [`icons/`](icons), under Lucide's licence. To add
 one, copy its file there and add a line to the `icons!` table in
 `src/foundations/icons.rs`, with the optical factor `tools/optical.sh`
 gives it, if any.
@@ -433,6 +433,9 @@ The SVG is read as it is, with two exceptions:
 - `WifiZero`, `WifiLow` and `WifiHigh`, which leave `wifi`'s outer arcs
   out, are drawn with those arcs at `opacity::UNREACHED` of their ink, so a
   weak signal fills the same box as a full one wherever it is drawn.
+  `WifiLockZero`, `WifiLockLow` and `WifiLockHigh`, a secured network's,
+  are `wifi-lock` with the same arcs faint (an arc known by where it
+  starts, the same in both files), the lock whole.
 - A glyph 20 wide or more and low reads a size smaller than the rest in a
   row, as a battery (22 by 14 of the 24 grid) beside a microphone (16 by
   22). It is drawn larger than its box about its centre, its stroke thinned
@@ -460,7 +463,7 @@ The modules of `components`:
 | `tooltip` | a short text that shows what its anchor says in full when the pointer rests on it, in an inverted bubble on a popup of its own (below its anchor, above at the screen's foot); it goes when the pointer leaves or presses any button, the press still reaching the anchor |
 | `tag` | read-only pills for a state, tinted by a `Tone` (neutral, accent, success, warning, danger), glowing if asked |
 | `badge` | dots, icon tiles |
-| `level` | `Level`, how a value stands, and its ink; the level indicator: the icon a value picks from a set, or a ring filled to it, its percentage beside it if asked |
+| `level` | `Level`, how a value stands, and its ink; the level indicator: the icon a value picks from a set, a ring filled to it, or an icon with a bar filled to it against it (a device's charge), its percentage beside it if asked |
 | `card` | level figures and stat cards coloured by their `Level` |
 | `progress`, `sparkline`, `roll` | bars, rings, recent samples, rolling digits |
 | `notification` | notifications, alone and grouped |
@@ -539,10 +542,15 @@ charge in its third: empty below 15%, one bar from 15%, two past a third,
 three past two thirds, so one bar and the empty one fall where a battery is
 a warning and an alert; `Levels::WIFI` takes the nearest number of arcs,
 none below 17%, then one, two and three from 17, 50 and 83% (each icon
-draws the arcs it lacks faint, see Icons); `Levels::VOLUME` has no waves
-below 1%, one from 1% and two from 50%. With `glyph(Glyph::Ring)` a ring
-filled to the value, full from 100%, stands in the icon's place, in its box
-and ink, beside the same figure. A state off the scale takes its own icon
+draws the arcs it lacks faint, see Icons), and `Levels::WIFI_LOCK` the
+same for a secured network, a lock in the corner; `Levels::VOLUME` has no
+waves below 1%, one from 1% and two from 50%. With `glyph(Glyph::Ring)` a
+ring filled to the value, full from 100%, stands in the icon's place, in
+its box and ink, beside the same figure. With `glyph(Glyph::Bar)` the icon
+stays and a bar stands against it, with no gap so the two read as one
+icon: a heavy stroke wide, as tall as the icon's box, filled from the foot
+in the same ink, as a ring is. It is a device's charge: the device's
+icon given, with an empty set. A state off the scale takes its own icon
 in place of the set's, or of the ring:
 
 ```rust
@@ -554,6 +562,8 @@ level_indicator(Levels::BATTERY, 12.0).glyph(Glyph::Ring).percent(true);
 level_indicator(Levels::BATTERY, 50.0).icon(Icon::BatteryCharging).level(Level::Good);
 level_indicator(Levels::VOLUME, 0.0).icon(Icon::VolumeOff);
 level_indicator(Levels::WIFI, 70.0);
+level_indicator(Levels::WIFI_LOCK, 70.0);
+level_indicator(Levels(&[]), 55.0).icon(Icon::Mouse).glyph(Glyph::Bar).level(Level::below(55.0, 30.0, 15.0));
 ```
 
 A settings panel is made of three pieces, which the appearance controls

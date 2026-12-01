@@ -42,9 +42,11 @@ macro_rules! icons {
 }
 
 icons! {
+    AppWindow => "app-window" @ WIDE,
     ArrowDown => "arrow-down",
     ArrowRight => "arrow-right",
     ArrowUp => "arrow-up",
+    AudioLines => "audio-lines",
     // A family keeps one factor, so a level's icon doesn't change size as
     // it changes, whatever a narrower member measures: the batteries',
     // the volume icons', the Wi-Fi ones', the eye and the eye shut.
@@ -53,8 +55,10 @@ icons! {
     BatteryFull => "battery-full" @ WIDEST,
     BatteryLow => "battery-low" @ WIDEST,
     BatteryMedium => "battery-medium" @ WIDEST,
+    BatteryPlus => "battery-plus" @ WIDEST,
     BatteryWarning => "battery-warning" @ WIDEST,
     Bell => "bell",
+    BellDot => "bell-dot",
     BellOff => "bell-off",
     Bluetooth => "bluetooth",
     BluetoothConnected => "bluetooth-connected",
@@ -65,6 +69,8 @@ icons! {
     Calendar => "calendar",
     Camera => "video" @ WIDEST,
     CapsLock => "arrow-big-up-dash",
+    Car => "car" @ WIDEST,
+    Cast => "cast" @ WIDE,
     Check => "check",
     ChevronDown => "chevron-down",
     ChevronLeft => "chevron-left",
@@ -84,6 +90,7 @@ icons! {
     Cpu => "cpu",
     Download => "download",
     Droplet => "droplet",
+    Ear => "ear",
     EthernetPort => "ethernet-port" @ WIDE,
     Eye => "eye" @ WIDE,
     EyeOff => "eye-off" @ WIDE,
@@ -97,9 +104,12 @@ icons! {
     HardDrive => "hard-drive" @ WIDE,
     Headphones => "headphones",
     Headset => "headset",
+    HeartPulse => "heart-pulse",
     Image => "image",
     Keyboard => "keyboard" @ WIDE,
     Leaf => "leaf",
+    Lightbulb => "lightbulb",
+    LightbulbOff => "lightbulb-off",
     Lock => "lock",
     LogOut => "log-out",
     MemoryStick => "memory-stick" @ WIDEST,
@@ -110,14 +120,24 @@ icons! {
     Moon => "moon",
     Mouse => "mouse",
     Music => "music",
+    Network => "network",
+    NumLock => "numbers",
     Package => "package",
+    PackageCheck => "package-check",
+    PackagePlus => "package-plus",
     Pause => "pause",
+    Phone => "phone",
     Plane => "plane",
+    PlaneOff => "plane-off",
     Play => "play",
     Plus => "plus",
     Power => "power",
     QrCode => "qr-code",
+    Radio => "radio" @ WIDE,
     Refresh => "rotate-cw",
+    Repeat => "repeat",
+    ScreenShare => "screen-share",
+    ScrollLock => "arrow-down-to-line",
     Search => "search",
     Settings => "settings-2",
     Shield => "shield",
@@ -127,6 +147,7 @@ icons! {
     Speaker => "speaker",
     Sun => "sun",
     Thermometer => "thermometer",
+    Trash => "trash",
     Tv => "tv",
     Usb => "usb",
     User => "user-round",
@@ -135,8 +156,13 @@ icons! {
     VolumeOff => "volume-x" @ WIDE,
     VolumeZero => "volume" @ WIDE,
     Vpn => "shield-lock",
+    Webcam => "webcam",
     Wifi => "wifi" @ WIDE,
     WifiHigh => "wifi-high" @ WIDE,
+    WifiLock => "wifi-lock" @ WIDE,
+    WifiLockHigh => "wifi-lock" @ WIDE,
+    WifiLockLow => "wifi-lock" @ WIDE,
+    WifiLockZero => "wifi-lock" @ WIDE,
     WifiLow => "wifi-low" @ WIDE,
     WifiOff => "wifi-off" @ WIDE,
     WifiZero => "wifi-zero" @ WIDE,
@@ -153,29 +179,49 @@ const WIDE: f32 = 1.125;
 /// How much larger a wide glyph lower still is drawn, as a battery.
 const WIDEST: f32 = 1.25;
 
+/// Where a path of Lucide's starts (it writes one a line): its first point,
+/// how an arc is known in `wifi` and in `wifi-lock`, which cuts it short
+/// for the lock.
+fn start(line: &str) -> Option<&str> {
+    let d = line.split_once(r#"<path d=""#)?.1;
+    let end = 1 + d.get(1..)?.find(|c: char| c.is_ascii_alphabetic())?;
+    Some(&d[..end])
+}
+
 impl Icon {
     /// Its SVG, and for an icon that shows a level by leaving parts of its
     /// shape out, the parts it leaves out at [`opacity::UNREACHED`]: a
-    /// Wi-Fi signal's lower levels drop the outer arcs of `wifi`, in
-    /// Lucide's same frame, so every level fills the same box. A battery's
-    /// or a volume's keep their outline and need none.
+    /// Wi-Fi signal's lower levels are drawn on `wifi`, a secured one's on
+    /// `wifi-lock`, with the outer arcs the level lacks faint, so every
+    /// level fills the same box. A battery's or a volume's keep their
+    /// outline and need none.
     ///
     /// [`opacity::UNREACHED`]: tokens::opacity::UNREACHED
     fn drawn(self) -> String {
-        let own = self.svg();
-        let whole = match self {
-            Icon::WifiZero | Icon::WifiLow | Icon::WifiHigh => Icon::Wifi.svg(),
-            _ => return own.to_string(),
+        // The whole glyph a level is drawn on, and the Wi-Fi level it shows.
+        let (whole, level) = match self {
+            Icon::WifiZero | Icon::WifiLow | Icon::WifiHigh => (Icon::Wifi, self),
+            Icon::WifiLockZero => (Icon::WifiLock, Icon::WifiZero),
+            Icon::WifiLockLow => (Icon::WifiLock, Icon::WifiLow),
+            Icon::WifiLockHigh => (Icon::WifiLock, Icon::WifiHigh),
+            _ => return self.svg().to_string(),
         };
-        // Lucide writes a path a line: the whole glyph's that this one lacks.
-        let faint = format!(r#"<path stroke-opacity="{}" "#, tokens::opacity::UNREACHED);
-        let lacked: String = whole
-            .lines()
-            .map(str::trim)
-            .filter(|line| line.starts_with("<path ") && !own.contains(line))
-            .map(|line| line.replacen("<path ", &faint, 1) + "\n")
+        let starts = |icon: Icon| icon.svg().lines().filter_map(start).collect::<Vec<_>>();
+        let shown = starts(level);
+        let lacked: Vec<&str> = starts(Icon::Wifi)
+            .into_iter()
+            .filter(|arc| !shown.contains(arc))
             .collect();
-        own.replacen("</svg>", &(lacked + "</svg>"), 1)
+        let faint = format!(r#"<path stroke-opacity="{}" "#, tokens::opacity::UNREACHED);
+        whole
+            .svg()
+            .lines()
+            .map(|line| match start(line) {
+                Some(arc) if lacked.contains(&arc) => line.replacen("<path ", &faint, 1),
+                _ => line.to_string(),
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     /// The SVG handed to Guido: [`drawn`](Self::drawn), white so a tint
@@ -340,15 +386,30 @@ mod tests {
     #[test]
     fn a_partial_signal_is_drawn_with_the_arcs_it_lacks_faint() {
         let faint = |icon: Icon| icon.drawn().matches("stroke-opacity").count();
-        // Of `wifi`'s three arcs and its dot, each lacks what it leaves out.
-        assert_eq!(faint(Icon::WifiZero), 3);
-        assert_eq!(faint(Icon::WifiLow), 2);
-        assert_eq!(faint(Icon::WifiHigh), 1);
-        for icon in [Icon::WifiLow, Icon::WifiHigh, Icon::WifiZero] {
+        // Of `wifi`'s three arcs and its dot, each lacks what it leaves out;
+        // the same arcs of `wifi-lock`, whose lock stays whole.
+        for (open, locked, lacked) in [
+            (Icon::WifiZero, Icon::WifiLockZero, 3),
+            (Icon::WifiLow, Icon::WifiLockLow, 2),
+            (Icon::WifiHigh, Icon::WifiLockHigh, 1),
+        ] {
+            assert_eq!(faint(open), lacked, "{open:?}");
+            assert_eq!(faint(locked), lacked, "{locked:?}");
             // Every path of the whole glyph, once.
-            assert_eq!(icon.drawn().matches("<path").count(), 4, "{icon:?}");
+            assert_eq!(open.drawn().matches("<path").count(), 4, "{open:?}");
+            assert_eq!(
+                locked.drawn().matches("<path").count(),
+                Icon::WifiLock.svg().matches("<path").count(),
+                "{locked:?}"
+            );
         }
-        for icon in [Icon::Wifi, Icon::WifiOff, Icon::BatteryLow, Icon::VolumeLow] {
+        for icon in [
+            Icon::Wifi,
+            Icon::WifiLock,
+            Icon::WifiOff,
+            Icon::BatteryLow,
+            Icon::VolumeLow,
+        ] {
             assert_eq!(icon.drawn(), icon.svg(), "{icon:?}");
         }
     }

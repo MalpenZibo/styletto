@@ -4,8 +4,8 @@ use guido::prelude::*;
 
 use crate::foundations::icons::turning;
 use crate::foundations::motion;
-use crate::foundations::tokens::radius;
 use crate::foundations::tokens::{IconSize, icon, size as space};
+use crate::foundations::tokens::{radius, stroke};
 use crate::ui::look;
 
 /// A thin bar.
@@ -74,7 +74,33 @@ pub(crate) fn busy_arc<M>(color: impl IntoSignal<Color, M>, step: IconSize) -> C
     turning().child(stroked(color, step).progress(motion::SPIN_SWEEP))
 }
 
-/// How much of a ring `value` fills: from 0 to 1, none where it is not a
+/// A bar standing beside an icon, as tall as `height`, a heavy stroke
+/// wide, filled from the foot to `value` (from 0 to 1) in `color` on a
+/// track, as a ring is: a level's bar.
+pub(crate) fn upright_bar<M1, M2>(
+    value: impl IntoSignal<f32, M1>,
+    color: impl IntoSignal<Color, M2>,
+    height: f32,
+) -> Container {
+    let value = value.into_signal();
+    let width = stroke::HEAVY;
+    container()
+        .width(width)
+        .height(height)
+        .corners(radius::pill(width))
+        .background(look().eased(|c| c.surface2))
+        .overflow(Overflow::Hidden)
+        .layout(Flex::column().main_alignment(MainAlignment::End))
+        .child(
+            container()
+                .width(fill())
+                .height((move || fraction(filled(value.get()))).transition(motion::spring()))
+                .corners(radius::pill(width))
+                .background(motion::eased_color(color)),
+        )
+}
+
+/// How much of a ring or a bar `value` fills: from 0 to 1, none where it is not a
 /// number.
 fn filled(value: f32) -> f32 {
     if value.is_nan() {

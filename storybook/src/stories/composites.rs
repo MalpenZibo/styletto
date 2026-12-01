@@ -416,8 +416,8 @@ const DEVICES: &[(&str, Icon, bool)] = &[
     ("Monitor", Icon::Monitor, false),
     ("Microphone", Icon::Mic, false),
     ("Trackpad", Icon::Mouse, false),
-    ("Camera", Icon::Camera, false),
-    ("Phone", Icon::User, false),
+    ("Camera", Icon::Webcam, false),
+    ("Phone", Icon::Phone, false),
     ("Watch", Icon::Zap, false),
 ];
 
