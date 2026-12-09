@@ -471,8 +471,9 @@ fn sized(size: Size, name: &'static str, shown: impl Widget + 'static) -> Contai
         .child(container().height(size.height()).child(shown))
 }
 
-/// A bar's icons, each with a tooltip saying what it stands for: the pointer
-/// resting on one shows it, and running along the bar shows the next at once.
+/// A bar's icons, each with a tooltip saying what it stands for, the last
+/// one long enough to wrap: the pointer resting on one shows it, and
+/// running along the bar shows the next at once.
 pub fn tooltips(ctx: &Ctx) -> Container {
     let network = ctx.text("Wi-Fi says", "Home network, 72%");
     let bar_icon = |kind| button().icon(kind).size(Size::Sm).fill(Fill::Ghost);
@@ -483,6 +484,13 @@ pub fn tooltips(ctx: &Ctx) -> Container {
         .child(tooltip("VPN: Office").child(bar_icon(Icon::Vpn)))
         .child(tooltip("Bluetooth: 2 devices").child(bar_icon(Icon::Bluetooth)))
         .child(tooltip("Volume: 40%").child(bar_icon(Icon::Volume)))
+        .child(
+            tooltip(
+                "Updates: couldn't check, as the package database is locked \
+                 by another package manager",
+            )
+            .child(bar_icon(Icon::Package)),
+        )
 }
 
 #[cfg(test)]
@@ -490,6 +498,8 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use guido::prelude::*;
+    use styletto::Icon;
+    use styletto::components::list::empty;
     use styletto::components::tooltip::tooltip;
     use styletto::foundations::motion::{TOOLTIP_DELAY_MS, TOOLTIP_SKIP_MS};
 
@@ -520,8 +530,13 @@ mod tests {
 
         /// The pointer moved to `x`, 10 down, at `ms`.
         fn point(&mut self, m: &mut Mounted<()>, x: f32, ms: u64) {
+            self.point_at(m, x, 10.0, ms);
+        }
+
+        /// The pointer moved to `x`, `y`, at `ms`.
+        fn point_at(&mut self, m: &mut Mounted<()>, x: f32, y: f32, ms: u64) {
             let when = self.to(m, ms);
-            m.send_at(Event::mouse_move(x, 10.0), when);
+            m.send_at(Event::mouse_move(x, y), when);
         }
     }
 
@@ -635,6 +650,185 @@ mod tests {
             clock.to(&mut m, back + 16 + TOOLTIP_DELAY_MS + 100);
             assert_eq!(m.popups().len(), 1, "{button:?}");
         }
+    }
+
+    #[test]
+    fn a_long_tooltip_wraps_at_its_max_width() {
+        let Some((mut m, ())) = Mounted::<()>::new(|_| {
+            let anchor = container().width(40.0).height(20.0);
+            let tip = tooltip("A tooltip long enough to run past a hundred pixels")
+                .max_width(100.0)
+                .child(anchor);
+            (container().child(tip), ())
+        }) else {
+            return;
+        };
+        let mut clock = Clock::new();
+
+        clock.point(&mut m, 10.0, 0);
+        clock.to(&mut m, TOOLTIP_DELAY_MS + 100);
+        let popups = m.popups();
+        assert_eq!(popups.len(), 1);
+        let (width, height) = popups[0].1;
+        // No wider than it was let be, and taller for it: its lines wrapped.
+        assert!(width <= 100.0, "{popups:?}");
+        assert!(height > 30.0, "{popups:?}");
+    }
+
+    /// Far longer than the 200 wide window holds on a line, or three.
+    const LONG: &str = "A text far too long to fit the window it is shown in, which goes \
+                        on and on past one line, past two, past three and more, until \
+                        whatever holds it has to cut it short somewhere";
+
+    /// The popups open, with the pointer resting at `x`, `y` on what `build`
+    /// makes, 200 by 100.
+    fn tips_at(build: impl Fn() -> Container + 'static, x: f32, y: f32) -> Option<Vec<(f32, f32)>> {
+        let (mut m, ()) = Mounted::<()>::new(move |_| (build(), ()))?;
+        let mut clock = Clock::new();
+        clock.point_at(&mut m, x, y, 0);
+        clock.to(&mut m, TOOLTIP_DELAY_MS + 100);
+        Some(m.popups().into_iter().map(|(_, size)| size).collect())
+    }
+
+    /// `shown` across the window.
+    fn wide(shown: impl Widget + 'static) -> Container {
+        container().width(fill()).child(shown)
+    }
+
+    /// From a text, a component showing it where it may be cut short.
+    type Build = fn(&'static str) -> Container;
+
+    /// Each text a component cuts short, and a point on it in the window,
+    /// near where a short one starts.
+    fn cut_texts() -> [(&'static str, Build, (f32, f32)); 9] {
+        use styletto::components::button::pill;
+        use styletto::components::list::{page_header, row};
+        use styletto::components::notification::{notification, notification_group};
+        [
+            ("row title", |text| wide(row(text)), (24.0, 15.0)),
+            (
+                "row subtitle",
+                |text| wide(row("Title").subtitle(text)),
+                (24.0, 33.0),
+            ),
+            (
+                "page header title",
+                |text| wide(page_header(text)),
+                (24.0, 14.0),
+            ),
+            (
+                "page header subtitle",
+                |text| wide(page_header("Title").subtitle(text)),
+                (24.0, 28.0),
+            ),
+            (
+                "notification title",
+                |text| wide(notification(text)),
+                (24.0, 15.0),
+            ),
+            (
+                "notification body",
+                |text| wide(notification("Title").body(text)),
+                (24.0, 34.0),
+            ),
+            (
+                "group header",
+                |text| wide(notification_group(text).count(2usize)),
+                (24.0, 14.0),
+            ),
+            (
+                "empty state detail",
+                |text| {
+                    wide(
+                        empty(Icon::Package, "Couldn't check")
+                            .detail(text)
+                            .detail_lines(1),
+                    )
+                },
+                (100.0, 88.0),
+            ),
+            (
+                "pill label",
+                |text| container().width(80.0).child(pill().label(text)),
+                (24.0, 14.0),
+            ),
+        ]
+    }
+
+    #[test]
+    fn a_text_cut_short_shows_whole_in_a_tooltip_and_one_that_fits_none() {
+        let mut wrong = Vec::new();
+        for (name, build, (x, y)) in cut_texts() {
+            for (text, cut) in [(LONG, true), ("Short", false)] {
+                let Some(tips) = tips_at(move || build(text), x, y) else {
+                    return;
+                };
+                if tips.len() != usize::from(cut) {
+                    wrong.push(format!("{name}, cut {cut}: {tips:?}"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn of_a_tooltip_inside_another_only_the_innermost_with_something_to_say_opens() {
+        use styletto::components::button::pill;
+        let outer = |label: &'static str| {
+            container()
+                .width(80.0)
+                .child(tooltip("Outer").child(pill().label(label)))
+        };
+        // On a cut label, its own tooltip, wrapping the whole label: wide.
+        let Some(tips) = tips_at(move || outer(LONG), 24.0, 14.0) else {
+            return;
+        };
+        assert_eq!(tips.len(), 1, "{tips:?}");
+        assert!(tips[0].0 > 150.0, "{tips:?}");
+        // On a label that fits, the one around it: a word wide.
+        let Some(tips) = tips_at(move || outer("Short"), 24.0, 14.0) else {
+            return;
+        };
+        assert_eq!(tips.len(), 1, "{tips:?}");
+        assert!(tips[0].0 < 100.0, "{tips:?}");
+    }
+
+    #[test]
+    fn off_a_cut_label_onto_the_pill_around_it_its_tooltip_opens() {
+        use styletto::components::button::pill;
+        let Some((mut m, ())) = Mounted::<()>::new(|_| {
+            let tipped = tooltip("Outer").child(pill().icon(Icon::Package).label(LONG));
+            (container().width(120.0).child(tipped), ())
+        }) else {
+            return;
+        };
+        let mut clock = Clock::new();
+        let open = TOOLTIP_DELAY_MS + 100;
+        clock.point_at(&mut m, 60.0, 14.0, 0);
+        clock.to(&mut m, open);
+        let label = m.popups();
+        assert_eq!(label.len(), 1, "{label:?}");
+        // Onto the icon, still on the pill: the label's goes, the pill's
+        // comes, at once as one just closed.
+        clock.point_at(&mut m, 16.0, 14.0, open + 16);
+        clock.to(&mut m, open + 64);
+        let pill = m.popups();
+        assert_eq!(pill.len(), 1, "{pill:?}");
+        assert_ne!(pill[0].0, label[0].0);
+    }
+
+    #[test]
+    fn a_press_on_a_cut_notification_still_opens_it() {
+        use styletto::components::notification::notification;
+        let Some((mut m, ())) = Mounted::<&'static str>::new(|asked| {
+            let card = notification(LONG)
+                .body(LONG)
+                .on_click(move || asked.borrow_mut().push("open"));
+            (wide(card), ())
+        }) else {
+            return;
+        };
+        assert_eq!(m.click(100.0, 50.0), vec!["open"]);
     }
 
     #[test]

@@ -11,7 +11,7 @@ use crate::foundations::tokens::radius;
 use crate::foundations::tokens::{lift, opacity, stroke};
 use crate::foundations::typography::LABEL_SMALL;
 use crate::primitives::layout::centered_row;
-use crate::primitives::text::typed;
+use crate::primitives::text::{typed, whole_on_cut};
 use crate::theme::palette::{Hue, Palette};
 use crate::ui::{look, switch};
 
@@ -264,8 +264,8 @@ pub fn pill(
     ring: Option<Color>,
     /// First, before the label.
     icon: Option<Icon>,
-    /// Its words, with tabular figures, ellipsized when too narrow; none
-    /// while empty.
+    /// Its words, with tabular figures, ellipsized when too narrow and then
+    /// whole in a tooltip; none while empty.
     label: String,
     /// The label in the emphasised weight, as a workspace's number.
     bold: bool,
@@ -323,13 +323,15 @@ pub fn pill(
         })
         .child(move || {
             has_label.get().then(|| {
-                typed(label, LABEL_SMALL.tabular())
-                    .font_weight(move || if bold.get() { emphasised } else { regular })
-                    .text_box(TextEdge::Cap, TextEdge::Alphabetic)
-                    // As the icon eases, so the two light up together.
-                    .color(motion::eased_color(ink))
-                    .nowrap()
-                    .overflow(TextOverflow::Ellipsis)
+                whole_on_cut(label, |label| {
+                    typed(label, LABEL_SMALL.tabular())
+                        .font_weight(move || if bold.get() { emphasised } else { regular })
+                        .text_box(TextEdge::Cap, TextEdge::Alphabetic)
+                        // As the icon eases, so the two light up together.
+                        .color(motion::eased_color(ink))
+                        .nowrap()
+                        .overflow(TextOverflow::Ellipsis)
+                })
             })
         })
         .children(children)

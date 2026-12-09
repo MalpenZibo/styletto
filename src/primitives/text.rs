@@ -8,7 +8,7 @@ use crate::foundations::motion;
 use crate::foundations::typography::{
     LABEL_MEDIUM, LABEL_SMALL, MICRO_XSMALL, TITLE_SMALL, Type, Typeset,
 };
-use crate::primitives::tooltip::tipped;
+use crate::primitives::tooltip::{anchored, tipped, whole_while};
 use crate::ui::look;
 
 /// `content` set in `kind`, in its case.
@@ -21,6 +21,22 @@ pub fn label<M>(content: impl IntoSignal<String, M>) -> Text {
     typed(content, LABEL_MEDIUM)
         .color(look().eased(|c| c.text))
         .nowrap()
+}
+
+/// The text `line` makes of `content`, with a tooltip that shows `content`
+/// whole while the text is cut short: by its limit on lines, or at its box
+/// with an ellipsis ([`Text::cut`]). One that fits shows none.
+pub fn whole_on_cut(
+    content: Signal<String>,
+    line: impl FnOnce(Signal<String>) -> Text,
+) -> Container {
+    let line = line(content);
+    let cut = line.cut();
+    anchored(
+        container().child(line),
+        whole_while(move || cut.get(), content),
+        None.into_signal(),
+    )
 }
 
 pub fn caption<M>(content: impl IntoSignal<String, M>) -> Text {
@@ -157,15 +173,7 @@ pub fn marquee<M1, M2>(
     });
     // Where it can't slide, a tooltip shows it whole, while it is cut. A
     // change of motion builds the tree again.
-    let tip = (!motion::moves()).then(|| {
-        create_derived(move || {
-            if over.get() > 0.0 {
-                content.get()
-            } else {
-                String::new()
-            }
-        })
-    });
+    let tip = (!motion::moves()).then(|| whole_while(move || over.get() > 0.0, content));
     let root = container()
         .width(fill())
         .widget_ref(bounds)
@@ -198,7 +206,7 @@ pub fn marquee<M1, M2>(
                 .child(line().nowrap()),
         );
     match tip {
-        Some(tip) => tipped(root, bounds, tip),
+        Some(tip) => tipped(root, bounds, tip, None.into_signal()),
         None => root,
     }
 }

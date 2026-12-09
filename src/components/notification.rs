@@ -11,6 +11,7 @@ use crate::foundations::tokens::{
 };
 use crate::foundations::typography::{BODY_SMALL, LABEL_MEDIUM, LABEL_XSMALL, Typeset};
 use crate::primitives::layout::centered_row;
+use crate::primitives::text::whole_on_cut;
 use crate::theme::palette;
 use crate::ui::look;
 
@@ -31,17 +32,20 @@ pub fn notification(
 ) -> impl Widget {
     let t = look();
     let hovered = create_signal(false);
+    // Built again only when the body comes or goes, not as it changes.
+    let has_body = create_memo(move || !body.with(String::is_empty));
     let top = container()
         .width(fill())
         .layout(centered_row(space::S2.px()))
         .child(
-            container().width(fill()).child(
+            whole_on_cut(title, |title| {
                 text(title)
                     .typeset(LABEL_MEDIUM.em())
                     .color(t.eased(|c| c.text))
                     .nowrap()
-                    .overflow(TextOverflow::Ellipsis),
-            ),
+                    .overflow(TextOverflow::Ellipsis)
+            })
+            .width(fill()),
         )
         .child(
             text(time)
@@ -69,12 +73,14 @@ pub fn notification(
                 .layout(Flex::column().spacing(space::S0_5.px()))
                 .child(top)
                 .child(move || {
-                    body.with(|body| !body.is_empty()).then(|| {
-                        text(body)
-                            .typeset(BODY_SMALL)
-                            .color(t.eased(|c| c.sub))
-                            .max_lines(Some(3))
-                            .overflow(TextOverflow::Ellipsis)
+                    has_body.get().then(|| {
+                        whole_on_cut(body, |body| {
+                            text(body)
+                                .typeset(BODY_SMALL)
+                                .color(t.eased(|c| c.sub))
+                                .max_lines(Some(3))
+                                .overflow(TextOverflow::Ellipsis)
+                        })
                     })
                 }),
         )
@@ -121,6 +127,7 @@ pub fn notification_group(
     #[prop(children)] children: (),
 ) -> impl Widget {
     let t = look();
+    let heading = create_memo(move || format!("{} · {}", app.get(), count.get())).into_signal();
     let head = container()
         .padding([
             space::S2.px(),
@@ -132,13 +139,14 @@ pub fn notification_group(
         .on_click(on_toggle)
         .children(lead)
         .child(
-            container().width(fill()).child(
-                text(move || format!("{} · {}", app.get(), count.get()))
+            whole_on_cut(heading, |heading| {
+                text(heading)
                     .typeset(LABEL_XSMALL.em())
                     .color(t.eased(|c| c.text))
                     .nowrap()
-                    .overflow(TextOverflow::Ellipsis),
-            ),
+                    .overflow(TextOverflow::Ellipsis)
+            })
+            .width(fill()),
         )
         .child(move || {
             (count.get() > 1).then(|| {

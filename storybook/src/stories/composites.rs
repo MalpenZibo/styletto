@@ -425,11 +425,25 @@ const DEVICES: &[(&str, Icon, bool)] = &[
 pub fn scrolling_list(ctx: &Ctx) -> Container {
     let lane = ctx.bool("Lane", false);
     let count = ctx.number("Devices", 0.0..=DEVICES.len() as f32, DEVICES.len() as f32);
+    let detail = ctx.text(
+        "Empty detail",
+        "Turn the device on and hold its pairing button until its light blinks",
+    );
+    let lines = ctx.number("Detail lines", 0.0..=4.0, 0.0);
+    // Built again only when the list comes or goes, not as it grows.
+    let none = create_memo(move || count.get() < 1.0);
     panel_frame()
         .layout(Flex::column().spacing(space::S0_5.px()))
         .child(page_header("Bluetooth").trailing(toggle(true)))
         .child(section("Nearby"))
-        .child(
+        .child(move || {
+            if none.get() {
+                return empty(Icon::BluetoothSearching, "No devices nearby")
+                    .detail(detail)
+                    // No limit at 0.
+                    .detail_lines(move || Some(lines.get() as u32).filter(|&n| n > 0))
+                    .into_any();
+            }
             scroll_list(space::scaled(space::S60.px()))
                 .reserve_gutter(lane)
                 .children(move || {
@@ -442,8 +456,9 @@ pub fn scrolling_list(ctx: &Ctx) -> Container {
                                 .checked(connected)
                         })
                         .collect::<Vec<_>>()
-                }),
-        )
+                })
+                .into_any()
+        })
 }
 
 /// Where the panel's colours come from, for its states to be seen.
