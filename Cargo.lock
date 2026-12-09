@@ -667,7 +667,7 @@ dependencies = [
 [[package]]
 name = "guido"
 version = "0.13.0"
-source = "git+https://github.com/MalpenZibo/guido?branch=main#6baed1a27674cca68ffddd18d194c0979b941e48"
+source = "git+https://github.com/MalpenZibo/guido?branch=main#9c74b39066d7abf2f4b9455e44a16b4da071df6b"
 dependencies = [
  "bitflags",
  "bytemuck",
@@ -698,7 +698,7 @@ dependencies = [
 [[package]]
 name = "guido-macros"
 version = "0.13.0"
-source = "git+https://github.com/MalpenZibo/guido?branch=main#6baed1a27674cca68ffddd18d194c0979b941e48"
+source = "git+https://github.com/MalpenZibo/guido?branch=main#9c74b39066d7abf2f4b9455e44a16b4da071df6b"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1964,7 +1964,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys",

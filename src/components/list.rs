@@ -8,6 +8,7 @@ use guido::prelude::*;
 
 use crate::components::button::{Fill, button};
 use crate::components::tag::Tone;
+use crate::components::tooltip::tooltip;
 use crate::foundations::control::Size;
 use crate::foundations::icons::{self, Icon};
 use crate::foundations::motion;
@@ -15,6 +16,7 @@ use crate::foundations::tokens::{icon as icon_box, indicator, opacity, radius, s
 use crate::foundations::typography::{LABEL_MEDIUM, TITLE_XSMALL, Typeset};
 use crate::primitives::layout::centered_row;
 use crate::primitives::text::{caption, label, overline};
+use crate::primitives::tooltip::whole_while;
 use crate::ui::look;
 
 /// A list row: icon, title, subtitle and a trailing widget, each optional.
@@ -124,10 +126,21 @@ pub fn separator() -> impl Widget {
         )
 }
 
-/// What an empty list shows.
+/// What an empty list shows: an icon, a line, and under it a detail, as
+/// why it is empty or what to do about it.
 #[component]
-pub fn empty(#[prop(required)] icon: Icon, #[prop(required)] message: String) -> impl Widget {
+pub fn empty(
+    #[prop(required)] icon: Icon,
+    #[prop(required)] message: String,
+    /// Wraps, centred, up to `detail_lines`. Empty means none.
+    detail: String,
+    /// The most lines the detail takes, the last cut with an ellipsis and
+    /// the whole detail in a tooltip; none is as many as it needs.
+    detail_lines: Option<u32>,
+) -> impl Widget {
     let t = look();
+    // Built again only when the detail comes or goes, not as it changes.
+    let shown = create_memo(move || !detail.with(String::is_empty));
     container()
         .width(fill())
         .padding([size::S6.px(), 0.0])
@@ -143,6 +156,17 @@ pub fn empty(#[prop(required)] icon: Icon, #[prop(required)] message: String) ->
                 .color(t.eased(|c| c.sub))
                 .nowrap(),
         )
+        .child(move || {
+            shown.get().then(|| {
+                let line = caption(detail)
+                    .wrap(true)
+                    .align(TextAlign::Center)
+                    .max_lines(detail_lines)
+                    .overflow(TextOverflow::Ellipsis);
+                let cut = line.cut();
+                tooltip(whole_while(move || cut.get(), detail)).child(line)
+            })
+        })
 }
 
 /// A page's title row: back button, title, subtitle and a trailing widget.

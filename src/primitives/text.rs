@@ -8,7 +8,7 @@ use crate::foundations::motion;
 use crate::foundations::typography::{
     LABEL_MEDIUM, LABEL_SMALL, MICRO_XSMALL, TITLE_SMALL, Type, Typeset,
 };
-use crate::primitives::tooltip::tipped;
+use crate::primitives::tooltip::{tipped, whole_while};
 use crate::ui::look;
 
 /// `content` set in `kind`, in its case.
@@ -157,15 +157,7 @@ pub fn marquee<M1, M2>(
     });
     // Where it can't slide, a tooltip shows it whole, while it is cut. A
     // change of motion builds the tree again.
-    let tip = (!motion::moves()).then(|| {
-        create_derived(move || {
-            if over.get() > 0.0 {
-                content.get()
-            } else {
-                String::new()
-            }
-        })
-    });
+    let tip = (!motion::moves()).then(|| whole_while(move || over.get() > 0.0, content));
     let root = container()
         .width(fill())
         .widget_ref(bounds)
@@ -198,7 +190,7 @@ pub fn marquee<M1, M2>(
                 .child(line().nowrap()),
         );
     match tip {
-        Some(tip) => tipped(root, bounds, tip),
+        Some(tip) => tipped(root, bounds, tip, None.into_signal()),
         None => root,
     }
 }

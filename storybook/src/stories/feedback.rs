@@ -471,8 +471,9 @@ fn sized(size: Size, name: &'static str, shown: impl Widget + 'static) -> Contai
         .child(container().height(size.height()).child(shown))
 }
 
-/// A bar's icons, each with a tooltip saying what it stands for: the pointer
-/// resting on one shows it, and running along the bar shows the next at once.
+/// A bar's icons, each with a tooltip saying what it stands for, the last
+/// one long enough to wrap: the pointer resting on one shows it, and
+/// running along the bar shows the next at once.
 pub fn tooltips(ctx: &Ctx) -> Container {
     let network = ctx.text("Wi-Fi says", "Home network, 72%");
     let bar_icon = |kind| button().icon(kind).size(Size::Sm).fill(Fill::Ghost);
@@ -483,6 +484,13 @@ pub fn tooltips(ctx: &Ctx) -> Container {
         .child(tooltip("VPN: Office").child(bar_icon(Icon::Vpn)))
         .child(tooltip("Bluetooth: 2 devices").child(bar_icon(Icon::Bluetooth)))
         .child(tooltip("Volume: 40%").child(bar_icon(Icon::Volume)))
+        .child(
+            tooltip(
+                "Updates: couldn't check, as the package database is locked \
+                 by another package manager",
+            )
+            .child(bar_icon(Icon::Package)),
+        )
 }
 
 #[cfg(test)]
@@ -490,6 +498,8 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use guido::prelude::*;
+    use styletto::Icon;
+    use styletto::components::list::empty;
     use styletto::components::tooltip::tooltip;
     use styletto::foundations::motion::{TOOLTIP_DELAY_MS, TOOLTIP_SKIP_MS};
 
@@ -520,8 +530,13 @@ mod tests {
 
         /// The pointer moved to `x`, 10 down, at `ms`.
         fn point(&mut self, m: &mut Mounted<()>, x: f32, ms: u64) {
+            self.point_at(m, x, 10.0, ms);
+        }
+
+        /// The pointer moved to `x`, `y`, at `ms`.
+        fn point_at(&mut self, m: &mut Mounted<()>, x: f32, y: f32, ms: u64) {
             let when = self.to(m, ms);
-            m.send_at(Event::mouse_move(x, 10.0), when);
+            m.send_at(Event::mouse_move(x, y), when);
         }
     }
 
@@ -635,6 +650,66 @@ mod tests {
             clock.to(&mut m, back + 16 + TOOLTIP_DELAY_MS + 100);
             assert_eq!(m.popups().len(), 1, "{button:?}");
         }
+    }
+
+    #[test]
+    fn a_long_tooltip_wraps_at_its_max_width() {
+        let Some((mut m, ())) = Mounted::<()>::new(|_| {
+            let anchor = container().width(40.0).height(20.0);
+            let tip = tooltip("A tooltip long enough to run past a hundred pixels")
+                .max_width(100.0)
+                .child(anchor);
+            (container().child(tip), ())
+        }) else {
+            return;
+        };
+        let mut clock = Clock::new();
+
+        clock.point(&mut m, 10.0, 0);
+        clock.to(&mut m, TOOLTIP_DELAY_MS + 100);
+        let popups = m.popups();
+        assert_eq!(popups.len(), 1);
+        let (width, height) = popups[0].1;
+        // No wider than it was let be, and taller for it: its lines wrapped.
+        assert!(width <= 100.0, "{popups:?}");
+        assert!(height > 30.0, "{popups:?}");
+    }
+
+    /// An empty state with `detail`, held to one line.
+    fn empty_state(detail: &str) -> Option<(Mounted<()>, Clock)> {
+        let detail = detail.to_string();
+        let (m, ()) = Mounted::<()>::new(move |_| {
+            let state = empty(Icon::Package, "Couldn't check")
+                .detail(detail.clone())
+                .detail_lines(1);
+            (container().width(fill()).child(state), ())
+        })?;
+        Some((m, Clock::new()))
+    }
+
+    /// Where an empty state's one line of detail stands in the 200 by 100
+    /// window: under its padding, icon, message and the gaps between them.
+    const DETAIL: (f32, f32) = (100.0, 88.0);
+
+    #[test]
+    fn a_detail_the_limit_cuts_shows_whole_in_a_tooltip() {
+        let long = "error: failed to synchronize all databases, unable to lock the database";
+        let Some((mut m, mut clock)) = empty_state(long) else {
+            return;
+        };
+        clock.point_at(&mut m, DETAIL.0, DETAIL.1, 0);
+        clock.to(&mut m, TOOLTIP_DELAY_MS + 100);
+        assert_eq!(m.popups().len(), 1);
+    }
+
+    #[test]
+    fn a_detail_that_fits_shows_no_tooltip() {
+        let Some((mut m, mut clock)) = empty_state("Not running") else {
+            return;
+        };
+        clock.point_at(&mut m, DETAIL.0, DETAIL.1, 0);
+        clock.to(&mut m, TOOLTIP_DELAY_MS + 100);
+        assert!(m.popups().is_empty());
     }
 
     #[test]
