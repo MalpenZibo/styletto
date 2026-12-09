@@ -22,7 +22,6 @@ static COOLING: GlobalSignal<Option<TimerHandle>> = GlobalSignal::new(|| None);
 /// A tooltip whose anchor the pointer is on.
 struct Hovered {
     id: u64,
-    anchor: WidgetRef,
     text: Signal<String>,
     /// Starts it again, as the pointer coming onto its anchor does.
     enter: Rc<dyn Fn()>,
@@ -30,22 +29,13 @@ struct Hovered {
     close: Rc<dyn Fn() -> bool>,
 }
 
-impl Hovered {
-    /// Whether it sits inside `other`'s anchor: a smaller anchor, or as big
-    /// and made first, as what a tooltip holds is made before it.
-    fn inside(&self, other: &Hovered) -> bool {
-        let area = |anchor: WidgetRef| {
-            let rect = anchor.rect().get_untracked();
-            rect.width * rect.height
-        };
-        let (mine, theirs) = (area(self.anchor), area(other.anchor));
-        mine < theirs || (mine == theirs && self.id < other.id)
-    }
-}
-
 thread_local! {
-    /// The tooltips the pointer is on: more than one where one holds
-    /// another, as an app's tooltip on a row whose cut title has its own.
+    /// The tooltips the pointer is on, outermost first: more than one where
+    /// one holds another, as an app's tooltip on a row whose cut title has
+    /// its own. Guido tells the outermost of them first that the pointer
+    /// came, so the order they come in is the order they nest in, as long
+    /// as an inner anchor stays inside the one around it, which a cut text
+    /// does: one sticking out could be reached first.
     static HOVERED: RefCell<Vec<Hovered>> = const { RefCell::new(Vec::new()) };
     static NEXT_ID: Cell<u64> = const { Cell::new(0) };
 }
@@ -54,13 +44,24 @@ thread_local! {
 /// shows, not this, so one bubble opens and it is the nearest.
 fn outranked(id: u64) -> bool {
     HOVERED.with_borrow(|hovered| {
-        let Some(me) = hovered.iter().find(|h| h.id == id) else {
-            return false;
-        };
         hovered
             .iter()
-            .any(|h| h.id != id && h.inside(me) && !h.text.with_untracked(String::is_empty))
+            .skip_while(|h| h.id != id)
+            .skip(1)
+            .any(|h| !h.text.with_untracked(String::is_empty))
     })
+}
+
+/// `base` with a tooltip of `text`, as [`tipped`], anchored to `base`: by a
+/// ref that only names it, so no frame keeps where it is and the popup
+/// asks when it opens.
+pub(crate) fn anchored(
+    base: Container,
+    text: Signal<String>,
+    max_width: Signal<Option<f32>>,
+) -> Container {
+    let anchor = create_untracked_widget_ref();
+    tipped(base.widget_ref(anchor), anchor, text, max_width)
 }
 
 /// What the others the pointer is on do, outside the borrow, as it may
@@ -69,7 +70,7 @@ fn others<T>(id: u64, each: impl Fn(&Hovered) -> T) -> Vec<T> {
     HOVERED.with_borrow(|hovered| hovered.iter().filter(|h| h.id != id).map(each).collect())
 }
 
-/// `base`, which `anchor` measures, with a
+/// `base`, which `anchor` names, with a
 /// [`tooltip`](crate::components::tooltip::tooltip) of `text`: empty, none
 /// opens. Its bubble is at most `max_width` wide, past which the text
 /// wraps; none is `S60`, scaled with the density. Of tooltips one inside
@@ -113,7 +114,7 @@ pub(crate) fn tipped(
                 surface,
                 // Sized to the bubble, and again as its text changes.
                 PopupConfig::new()
-                    .anchor_rect(anchor.rect().get_untracked())
+                    .anchor_widget(anchor)
                     .anchor(PopupAnchor::Bottom)
                     .gravity(PopupGravity::Bottom)
                     .offset(0, space::S1.px().round() as i32),
@@ -196,7 +197,6 @@ pub(crate) fn tipped(
                 if hovered.iter().all(|h| h.id != id) {
                     hovered.push(Hovered {
                         id,
-                        anchor,
                         text,
                         enter: Rc::new(start.clone()),
                         close: Rc::new(close.clone()),

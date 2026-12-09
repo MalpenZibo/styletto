@@ -5,7 +5,7 @@ use guido::prelude::*;
 
 #[cfg(doc)]
 use crate::foundations::motion;
-use crate::primitives::tooltip::tipped;
+use crate::primitives::tooltip::anchored;
 
 /// Its children with `text` in a small bubble under them, after the pointer
 /// rests on them for [`motion::TOOLTIP_DELAY_MS`], or at once where another
@@ -32,13 +32,8 @@ pub fn tooltip(
     max_width: Option<f32>,
     #[prop(children)] children: (),
 ) -> impl Widget {
-    let anchor = create_widget_ref();
-    tipped(
-        container()
-            .widget_ref(anchor)
-            .layout(ZStack::new())
-            .children(children),
-        anchor,
+    anchored(
+        container().layout(ZStack::new()).children(children),
         text,
         max_width,
     )

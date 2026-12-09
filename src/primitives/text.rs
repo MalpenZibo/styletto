@@ -8,7 +8,7 @@ use crate::foundations::motion;
 use crate::foundations::typography::{
     LABEL_MEDIUM, LABEL_SMALL, MICRO_XSMALL, TITLE_SMALL, Type, Typeset,
 };
-use crate::primitives::tooltip::{tipped, whole_while};
+use crate::primitives::tooltip::{anchored, tipped, whole_while};
 use crate::ui::look;
 
 /// `content` set in `kind`, in its case.
@@ -32,10 +32,8 @@ pub fn whole_on_cut(
 ) -> Container {
     let line = line(content);
     let cut = line.cut();
-    let anchor = create_widget_ref();
-    tipped(
-        container().widget_ref(anchor).child(line),
-        anchor,
+    anchored(
+        container().child(line),
         whole_while(move || cut.get(), content),
         None.into_signal(),
     )
