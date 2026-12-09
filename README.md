@@ -390,6 +390,15 @@ Android's labels do; `replay` counting up while it rests plays it again,
 as a tile's does when the pointer comes over it. Under reduced motion it
 stays cut, and a tooltip shows it whole.
 
+`primitives::text::whole_on_cut(line, content)` gives a text that can be
+cut short, by its `max_lines` or at its box with an ellipsis, a tooltip
+that shows it whole while it is cut (Guido's `Text::cut`); one that fits
+shows none. A list row's title and subtitle, a page header's, an empty
+state's detail, a notification's title and body, a group's header and a
+bar pill's label all take it. Of tooltips one inside another, as an app's
+tooltip on a pill whose label is cut, only the innermost with something to
+say opens; when the pointer leaves it, the one around it opens.
+
 A tooltip shows once the pointer rests on its anchor for
 `TOOLTIP_DELAY_MS` (500), and at once where another closed in the last
 `TOOLTIP_SKIP_MS` (300), so a pointer run along a bar reads each icon.
@@ -472,7 +481,7 @@ The modules of `components`:
 |---|---|
 | `button` | buttons, with a label, an icon or both, an action or a toggle as a tile is; `busy`, an arc spins in place of the content, the button keeping its size, still under the pointer and taking no press; the bar's pills, inert with nothing to do; `pressable` |
 | `toggle`, `slider`, `input` | a switch, a slider and a slider row (to 100%, or past it to a max; a wheel notch, or a touchpad swipe as long, moves it by a step, 5% unless set; the row's chevron to more can come and go with the app's state), text and password fields |
-| `list` | rows (a checked one marks the choice in use; one in a tag's `Tone`, as warning or danger, has its title, icon, hover and press in that hue), sections, empty states (an icon, a line and a detail under it that wraps, as why it is empty, up to `detail_lines` if given, the last cut with an ellipsis and the whole detail in a tooltip), page headers with a subtitle, pages that slide and a page indicator for where a flow of them stands, a list that scrolls past a height with the theme's scrollbar |
+| `list` | rows (a checked one marks the choice in use; one in a tag's `Tone`, as warning or danger, has its title, icon, hover and press in that hue; a title or subtitle cut short shows whole in a tooltip), sections, empty states (an icon, a line and a detail under it that wraps, as why it is empty, up to `detail_lines` if given, the last cut with an ellipsis and the whole detail in a tooltip), page headers with a subtitle, pages that slide and a page indicator for where a flow of them stands, a list that scrolls past a height with the theme's scrollbar |
 | `tile` | quick-settings tiles, wide and small; a wide one keeps one height, a title or subtitle that doesn't fit cut and sliding to show its end (a `marquee`), and tiles side by side in a `Flex::row()` are as tall as the tallest |
 | `tooltip` | a short text that shows what its anchor says in full when the pointer rests on it, in an inverted bubble on a popup of its own (below its anchor, above at the screen's foot) that wraps a long text past `max_width`, by default `S60` grown or shrunk with the density; it goes when the pointer leaves or presses any button, the press still reaching the anchor |
 | `tag` | read-only pills for a state, tinted by a `Tone` (neutral, accent, success, warning, danger), glowing if asked |
@@ -480,7 +489,7 @@ The modules of `components`:
 | `level` | `Level`, how a value stands, and its ink; the level indicator: the icon a value picks from a set, or a ring filled to it, its percentage beside it if asked |
 | `card` | level figures and stat cards coloured by their `Level` |
 | `progress`, `sparkline`, `roll` | bars, rings, recent samples, rolling digits |
-| `notification` | notifications, alone and grouped |
+| `notification` | notifications, alone and grouped; a title or body cut short shows whole in a tooltip |
 | `settings` | the pieces of a settings panel: a titled group of settings, a setting with its name and a note over what sets it |
 | `choices` | one of several values to choose: a row of buttons that wraps, or a window's tabs on one line |
 | `appearance` | controls that edit a `UiConfig` (with the `serde` feature): the theme, the mode, a side's colours, the fonts, the layout, and a panel of them |

@@ -8,15 +8,13 @@ use guido::prelude::*;
 
 use crate::components::button::{Fill, button};
 use crate::components::tag::Tone;
-use crate::components::tooltip::tooltip;
 use crate::foundations::control::Size;
 use crate::foundations::icons::{self, Icon};
 use crate::foundations::motion;
 use crate::foundations::tokens::{icon as icon_box, indicator, opacity, radius, size, stroke};
 use crate::foundations::typography::{LABEL_MEDIUM, TITLE_XSMALL, Typeset};
 use crate::primitives::layout::centered_row;
-use crate::primitives::text::{caption, label, overline};
-use crate::primitives::tooltip::whole_while;
+use crate::primitives::text::{caption, label, overline, whole_on_cut};
 use crate::ui::look;
 
 /// A list row: icon, title, subtitle and a trailing widget, each optional.
@@ -57,11 +55,11 @@ pub fn row(
     let words = container()
         .width(fill())
         .layout(Flex::column())
-        .child(
+        .child(whole_on_cut(title, |title| {
             label(title)
                 .color(t.eased(move |c| c.ink(tone.get().hue())))
-                .overflow(TextOverflow::Ellipsis),
-        )
+                .overflow(TextOverflow::Ellipsis)
+        }))
         .child(subtitle_line(subtitle));
     container()
         .width(fill())
@@ -158,13 +156,13 @@ pub fn empty(
         )
         .child(move || {
             shown.get().then(|| {
-                let line = caption(detail)
-                    .wrap(true)
-                    .align(TextAlign::Center)
-                    .max_lines(detail_lines)
-                    .overflow(TextOverflow::Ellipsis);
-                let cut = line.cut();
-                tooltip(whole_while(move || cut.get(), detail)).child(line)
+                whole_on_cut(detail, |detail| {
+                    caption(detail)
+                        .wrap(true)
+                        .align(TextAlign::Center)
+                        .max_lines(detail_lines)
+                        .overflow(TextOverflow::Ellipsis)
+                })
             })
         })
 }
@@ -202,13 +200,13 @@ pub fn page_header(
             container()
                 .width(fill())
                 .layout(Flex::column())
-                .child(
+                .child(whole_on_cut(title, |title| {
                     text(title)
                         .typeset(TITLE_XSMALL.em())
                         .color(t.eased(|c| c.text))
                         .nowrap()
-                        .overflow(TextOverflow::Ellipsis),
-                )
+                        .overflow(TextOverflow::Ellipsis)
+                }))
                 .child(subtitle_line(subtitle)),
         )
         .children(trailing)
@@ -350,11 +348,16 @@ pub fn scroll_list(
         .children(children)
 }
 
-/// A caption under a title while `subtitle` holds something; none while it
-/// is empty.
-fn subtitle_line(subtitle: Signal<String>) -> impl Fn() -> Option<Text> + 'static {
+/// A caption under a title while `subtitle` holds something, whole in a
+/// tooltip when it is cut; none while it is empty. Built again only when it
+/// comes or goes, not as it changes.
+fn subtitle_line(subtitle: Signal<String>) -> impl Fn() -> Option<Container> + 'static {
+    let shown = create_memo(move || !subtitle.with(String::is_empty));
     move || {
-        (!subtitle.with(String::is_empty))
-            .then(|| caption(subtitle).overflow(TextOverflow::Ellipsis))
+        shown.get().then(|| {
+            whole_on_cut(subtitle, |subtitle| {
+                caption(subtitle).overflow(TextOverflow::Ellipsis)
+            })
+        })
     }
 }

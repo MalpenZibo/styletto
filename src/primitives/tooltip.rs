@@ -1,7 +1,7 @@
 //! The mechanism of a tooltip: a bubble on a popup of its own, opened by a
 //! pointer resting on what it is added to.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -19,11 +19,63 @@ use crate::ui::{carried, look};
 /// that ends it, pending.
 static COOLING: GlobalSignal<Option<TimerHandle>> = GlobalSignal::new(|| None);
 
+/// A tooltip whose anchor the pointer is on.
+struct Hovered {
+    id: u64,
+    anchor: WidgetRef,
+    text: Signal<String>,
+    /// Starts it again, as the pointer coming onto its anchor does.
+    enter: Rc<dyn Fn()>,
+    /// Puts its bubble away, and whatever was about to open.
+    close: Rc<dyn Fn() -> bool>,
+}
+
+impl Hovered {
+    /// Whether it sits inside `other`'s anchor: a smaller anchor, or as big
+    /// and made first, as what a tooltip holds is made before it.
+    fn inside(&self, other: &Hovered) -> bool {
+        let area = |anchor: WidgetRef| {
+            let rect = anchor.rect().get_untracked();
+            rect.width * rect.height
+        };
+        let (mine, theirs) = (area(self.anchor), area(other.anchor));
+        mine < theirs || (mine == theirs && self.id < other.id)
+    }
+}
+
+thread_local! {
+    /// The tooltips the pointer is on: more than one where one holds
+    /// another, as an app's tooltip on a row whose cut title has its own.
+    static HOVERED: RefCell<Vec<Hovered>> = const { RefCell::new(Vec::new()) };
+    static NEXT_ID: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Whether a tooltip held inside `id`'s has something to say: then that one
+/// shows, not this, so one bubble opens and it is the nearest.
+fn outranked(id: u64) -> bool {
+    HOVERED.with_borrow(|hovered| {
+        let Some(me) = hovered.iter().find(|h| h.id == id) else {
+            return false;
+        };
+        hovered
+            .iter()
+            .any(|h| h.id != id && h.inside(me) && !h.text.with_untracked(String::is_empty))
+    })
+}
+
+/// What the others the pointer is on do, outside the borrow, as it may
+/// reach back here.
+fn others<T>(id: u64, each: impl Fn(&Hovered) -> T) -> Vec<T> {
+    HOVERED.with_borrow(|hovered| hovered.iter().filter(|h| h.id != id).map(each).collect())
+}
+
 /// `base`, which `anchor` measures, with a
 /// [`tooltip`](crate::components::tooltip::tooltip) of `text`: empty, none
 /// opens. Its bubble is at most `max_width` wide, past which the text
-/// wraps; none is `S60`, scaled with the density. It takes `base`'s hover callback
-/// and its mouse-down capture, so `base` must have neither.
+/// wraps; none is `S60`, scaled with the density. Of tooltips one inside
+/// another, the innermost with something to say opens, and only it. It
+/// takes `base`'s hover callback and its mouse-down capture, so `base` must
+/// have neither.
 pub(crate) fn tipped(
     base: Container,
     anchor: WidgetRef,
@@ -35,11 +87,14 @@ pub(crate) fn tipped(
     let carried = carried();
     // A popup's handle isn't comparable, so it can't sit in a signal.
     let open: Rc<Cell<Option<PopupHandle>>> = Rc::default();
-    let pending = create_signal(None::<TimerHandle>);
-    let cancel = move || {
-        if let Some(timer) = pending.get_untracked() {
-            timer.cancel();
-            pending.set(None);
+    let pending: Rc<Cell<Option<TimerHandle>>> = Rc::default();
+    let id = NEXT_ID.with(|next| next.replace(next.get() + 1));
+    let cancel = {
+        let pending = pending.clone();
+        move || {
+            if let Some(timer) = pending.take() {
+                timer.cancel();
+            }
         }
     };
 
@@ -47,8 +102,12 @@ pub(crate) fn tipped(
         let open = open.clone();
         move || {
             let Some(surface) = surface else { return };
-            if open.get().is_some() || text.with_untracked(String::is_empty) {
+            if open.get().is_some() || text.with_untracked(String::is_empty) || outranked(id) {
                 return;
+            }
+            // One that held it gives way, as this is nearer.
+            for close in others(id, |h| h.close.clone()) {
+                close();
             }
             let popup = spawn_popup(
                 surface,
@@ -68,7 +127,7 @@ pub(crate) fn tipped(
     };
     // Gone, and whatever was about to open with it; whether one showed.
     let close = {
-        let open = open.clone();
+        let (open, cancel) = (open.clone(), cancel.clone());
         move || {
             cancel();
             open.take().map(|popup| popup.close()).is_some()
@@ -77,11 +136,24 @@ pub(crate) fn tipped(
     // Gone as the pointer leaves: the next one opens at once for a moment.
     // Put away by a press, it doesn't: a menu the press opened would have a
     // neighbour's tooltip pop up beside it.
+    // One it held back, still under the pointer, gets its turn.
     let hide = {
         let close = close.clone();
         move || {
+            let was_on = HOVERED.with_borrow_mut(|hovered| {
+                let before = hovered.len();
+                hovered.retain(|h| h.id != id);
+                hovered.len() < before
+            });
             if close() {
                 closed();
+            }
+            // Only for a pointer that was on it: one torn down elsewhere, as
+            // a list building its rows again, leaves the others' wait alone.
+            if was_on {
+                for enter in others(id, |h| h.enter.clone()) {
+                    enter();
+                }
             }
         }
     };
@@ -101,17 +173,37 @@ pub(crate) fn tipped(
         }
     });
 
-    let enter = move || {
-        cancel();
-        let warm = COOLING
-            .get()
-            .get_untracked()
-            .is_some_and(TimerHandle::is_pending);
-        if warm {
-            show();
-        } else {
-            let delay = Duration::from_millis(motion::TOOLTIP_DELAY_MS);
-            pending.set(Some(set_timeout(delay, show.clone())));
+    let start = {
+        let cancel = cancel.clone();
+        move || {
+            cancel();
+            let warm = COOLING
+                .get()
+                .get_untracked()
+                .is_some_and(TimerHandle::is_pending);
+            if warm {
+                show();
+            } else {
+                let delay = Duration::from_millis(motion::TOOLTIP_DELAY_MS);
+                pending.set(Some(set_timeout(delay, show.clone())));
+            }
+        }
+    };
+    let enter = {
+        let (start, close) = (start.clone(), close.clone());
+        move || {
+            HOVERED.with_borrow_mut(|hovered| {
+                if hovered.iter().all(|h| h.id != id) {
+                    hovered.push(Hovered {
+                        id,
+                        anchor,
+                        text,
+                        enter: Rc::new(start.clone()),
+                        close: Rc::new(close.clone()),
+                    });
+                }
+            });
+            start();
         }
     };
     // A press puts it away without taking the press, which goes on to the
@@ -131,7 +223,9 @@ pub(crate) fn whole_while(
     cut: impl Fn() -> bool + 'static,
     text: Signal<String>,
 ) -> Signal<String> {
-    create_derived(move || if cut() { text.get() } else { String::new() })
+    // A memo: the tooltip reads it often, and it changes only as the cut
+    // or the text does.
+    create_memo(move || if cut() { text.get() } else { String::new() }).into_signal()
 }
 
 /// How wide a bubble grows before its text wraps, unless its tooltip says:

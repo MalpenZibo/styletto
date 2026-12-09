@@ -23,6 +23,24 @@ pub fn label<M>(content: impl IntoSignal<String, M>) -> Text {
         .nowrap()
 }
 
+/// The text `line` makes of `content`, with a tooltip that shows `content`
+/// whole while the text is cut short: by its limit on lines, or at its box
+/// with an ellipsis ([`Text::cut`]). One that fits shows none.
+pub fn whole_on_cut(
+    content: Signal<String>,
+    line: impl FnOnce(Signal<String>) -> Text,
+) -> Container {
+    let line = line(content);
+    let cut = line.cut();
+    let anchor = create_widget_ref();
+    tipped(
+        container().widget_ref(anchor).child(line),
+        anchor,
+        whole_while(move || cut.get(), content),
+        None.into_signal(),
+    )
+}
+
 pub fn caption<M>(content: impl IntoSignal<String, M>) -> Text {
     typed(content, LABEL_SMALL)
         .color(look().eased(|c| c.sub))
