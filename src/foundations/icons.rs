@@ -77,6 +77,7 @@ icons! {
     ChevronLeft => "chevron-left",
     ChevronRight => "chevron-right",
     ChevronUp => "chevron-up",
+    CircleAlert => "circle-alert",
     Clipboard => "clipboard",
     // Unlike the other weather icons, which stand taller: one size for all.
     Cloud => "cloud",
@@ -146,6 +147,7 @@ icons! {
     Package => "package",
     PackageCheck => "package-check",
     PackagePlus => "package-plus",
+    PackageX => "package-x",
     Pause => "pause",
     Phone => "phone",
     Plane => "plane",
