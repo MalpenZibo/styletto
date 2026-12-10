@@ -794,6 +794,38 @@ mod tests {
     }
 
     #[test]
+    fn from_an_inner_anchor_sticking_out_into_the_outer_one_the_inner_stays() {
+        // The inner anchor runs 80 past the outer's 40 (natural, so the
+        // outer doesn't hold it to its width).
+        let Some((mut m, ())) = Mounted::<()>::new(|_| {
+            let inner =
+                tooltip("The inner one, longer").child(container().width(120.0).height(20.0));
+            let outer = tooltip("O").child(
+                container()
+                    .width(40.0)
+                    .height(20.0)
+                    .child(container().width(natural()).child(inner)),
+            );
+            (container().child(outer), ())
+        }) else {
+            return;
+        };
+        let mut clock = Clock::new();
+        let open = TOOLTIP_DELAY_MS + 100;
+        // Onto the inner where it sticks out, past the outer's box: the
+        // inner's opens.
+        clock.point(&mut m, 100.0, 0);
+        clock.to(&mut m, open);
+        let first = m.popups();
+        assert_eq!(first.len(), 1, "{first:?}");
+        // Along it into the outer's box, still on the inner: the outer is
+        // the one around, not a new innermost, and the inner's stays.
+        clock.point(&mut m, 30.0, open + 16);
+        clock.to(&mut m, open + 16 + open);
+        assert_eq!(m.popups(), first);
+    }
+
+    #[test]
     fn off_a_cut_label_onto_the_pill_around_it_its_tooltip_opens() {
         use styletto::components::button::pill;
         let Some((mut m, ())) = Mounted::<()>::new(|_| {
