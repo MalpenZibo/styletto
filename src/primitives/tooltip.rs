@@ -33,9 +33,8 @@ thread_local! {
     /// The tooltips the pointer is on, outermost first: more than one where
     /// one holds another, as an app's tooltip on a row whose cut title has
     /// its own. Guido tells the outermost of them first that the pointer
-    /// came, so the order they come in is the order they nest in, as long
-    /// as an inner anchor stays inside the one around it, which a cut text
-    /// does: one sticking out could be reached first.
+    /// came, even when an inner anchor sticks out of the one around it, so
+    /// the order they come in is the order they nest in.
     static HOVERED: RefCell<Vec<Hovered>> = const { RefCell::new(Vec::new()) };
     static NEXT_ID: Cell<u64> = const { Cell::new(0) };
 }
