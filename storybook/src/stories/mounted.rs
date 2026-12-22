@@ -144,6 +144,53 @@ fn unlike(a: &[u8], b: &[u8], width: usize) -> Option<String> {
     ))
 }
 
+/// Simulated time, stepped frame by frame as the real loop does.
+pub struct Clock {
+    start: Instant,
+    now: u64,
+}
+
+impl Clock {
+    pub fn new() -> Self {
+        Clock {
+            start: Instant::now(),
+            now: 0,
+        }
+    }
+
+    /// Steps `m` frame by frame to `ms`, and gives that moment.
+    pub fn to<T: 'static>(&mut self, m: &mut Mounted<T>, ms: u64) -> Instant {
+        while self.now < ms {
+            self.now = (self.now + FRAME.as_millis() as u64).min(ms);
+            m.step_at(self.start + Duration::from_millis(self.now));
+        }
+        self.start + Duration::from_millis(self.now)
+    }
+
+    /// Steps `m` through `ms` more, and gives what it asked meanwhile.
+    pub fn wait<T: 'static>(&mut self, m: &mut Mounted<T>, ms: u64) -> Vec<T> {
+        self.to(m, self.now + ms);
+        m.asked.borrow_mut().drain(..).collect()
+    }
+
+    /// Sends `m` an event at the moment it is, and gives what it asked.
+    pub fn send<T: 'static>(&mut self, m: &mut Mounted<T>, event: Event) -> Vec<T> {
+        let when = self.to(m, self.now);
+        m.send_at(event, when)
+    }
+
+    /// The pointer moved to `x`, 10 down, at `ms`.
+    pub fn point(&mut self, m: &mut Mounted<()>, x: f32, ms: u64) {
+        self.point_at(m, x, 10.0, ms);
+    }
+
+    /// The pointer moved to `x`, `y`, at `ms`.
+    pub fn point_at(&mut self, m: &mut Mounted<()>, x: f32, y: f32, ms: u64) {
+        let when = self.to(m, ms);
+        m.send_at(Event::mouse_move(x, y), when);
+    }
+}
+
 /// A tree mounted headless, 200 by 100, with what it asked.
 pub struct Mounted<T> {
     h: Headless,

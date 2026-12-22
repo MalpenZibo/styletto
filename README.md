@@ -403,6 +403,15 @@ A tooltip shows once the pointer rests on its anchor for
 `TOOLTIP_DELAY_MS` (500), and at once where another closed in the last
 `TOOLTIP_SKIP_MS` (300), so a pointer run along a bar reads each icon.
 
+A stepper's arrow steps when pressed and, once held for `HOLD_DELAY_MS` (400),
+again each `HOLD_STEP_MS` (60), until it is let go, the pointer leaves it or
+the number is at its end.
+
+A slider moved by the wheel and a stepper show each step at once, before
+their owner answers it. Where no answer comes, as when the owner refuses a
+step, they go back to its value after `ANSWER_MS` (1000), a slider also as
+soon as the pointer leaves.
+
 What spins while something runs, a `spinning` icon or a busy button's arc,
 turns once each `SPIN_MS` (900); the arc covers `SPIN_SWEEP` (0.25) of a
 turn.
@@ -493,6 +502,7 @@ The modules of `components`:
 |---|---|
 | `button` | buttons, with a label, an icon or both, an action or a toggle as a tile is; `busy`, an arc spins in place of the content, the button keeping its size, still under the pointer and taking no press; the bar's pills, inert with nothing to do; `pressable` |
 | `toggle`, `slider`, `input` | a switch, a slider and a slider row (to 100%, or past it to a max; a wheel notch, or a touchpad swipe as long, moves it by a step, 5% unless set; the row's chevron to more can come and go with the app's state), text and password fields |
+| `stepper` | an exact number, as an hour or a count, large between an arrow up and one down: a press, a held arrow or the wheel moves it by a step, stopping at its ends or going round |
 | `list` | rows (a checked one marks the choice in use; one in a tag's `Tone`, as warning or danger, has its title, icon, hover and press in that hue; a title or subtitle cut short shows whole in a tooltip), sections, empty states (an icon, a line and a detail under it that wraps, as why it is empty, up to `detail_lines` if given, the last cut with an ellipsis and the whole detail in a tooltip), page headers with a subtitle, pages that slide and a page indicator for where a flow of them stands, a list that scrolls past a height with the theme's scrollbar |
 | `tile` | quick-settings tiles, wide and small; a wide one keeps one height, a title or subtitle that doesn't fit cut and sliding to show its end (a `marquee`), and tiles side by side in a `Flex::row()` are as tall as the tallest |
 | `tooltip` | a short text that shows what its anchor says in full when the pointer rests on it, in an inverted bubble on a popup of its own (below its anchor, above at the screen's foot) that wraps a long text past `max_width`, by default `S60` grown or shrunk with the density; it goes when the pointer leaves or presses any button, the press still reaching the anchor |
@@ -540,6 +550,32 @@ use styletto::components::button::pill;
 
 pill().active(shown).label("1").bold(true).on_click(move || focus(1));
 pill().icon(Icon::Calendar).label("Tuesday 20 October"); // shows, takes no press
+```
+
+A `stepper` sets one whole number, an `i32`, controlled as a slider is:
+`on_change` asks for a number and the app sets `value` to what it keeps. It
+goes from `min` (0) to `max` (99) by `step` (1) and stops there, the arrow
+that leads nowhere faded. With `wrap` it goes round, 59 to 0, and a step past
+an end carries on from the other: in steps of 5, 57 goes to 2. `digits` is
+the fewest figures it is written in, 05 with 2. It is always as wide as the
+wider of its two ends, so what is beside it stays still as it changes. A
+value out of the range is drawn at the nearest end, and a `max` under `min`
+counts as `min`. A time is a row of them:
+
+```rust
+use styletto::components::stepper::stepper;
+use styletto::foundations::typography::DISPLAY_SMALL;
+
+let (hour, minute) = (create_signal(7), create_signal(42));
+container()
+    .layout(centered_row(size::S1.px()))
+    .child(stepper(hour).max(23).wrap(true).digits(2).on_change(move |h| hour.set(h)))
+    .child(
+        typed(":", DISPLAY_SMALL.em())
+            .text_box(TextEdge::Cap, TextEdge::Alphabetic)
+            .color(t.eased(|c| c.sub)),
+    )
+    .child(stepper(minute).max(59).wrap(true).digits(2).on_change(move |m| minute.set(m)));
 ```
 
 A tag shows and takes no press. Its `Tone` tints it at `tint::STRONG`

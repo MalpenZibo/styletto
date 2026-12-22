@@ -495,50 +495,13 @@ pub fn tooltips(ctx: &Ctx) -> Container {
 
 #[cfg(test)]
 mod tests {
-    use std::time::{Duration, Instant};
-
     use guido::prelude::*;
     use styletto::Icon;
     use styletto::components::list::empty;
     use styletto::components::tooltip::tooltip;
     use styletto::foundations::motion::{TOOLTIP_DELAY_MS, TOOLTIP_SKIP_MS};
 
-    use crate::stories::mounted::{FRAME, Mounted};
-
-    /// Simulated time, stepped frame by frame as the real loop does.
-    struct Clock {
-        start: Instant,
-        now: u64,
-    }
-
-    impl Clock {
-        fn new() -> Self {
-            Clock {
-                start: Instant::now(),
-                now: 0,
-            }
-        }
-
-        /// Steps `m` frame by frame to `ms`, and gives that moment.
-        fn to(&mut self, m: &mut Mounted<()>, ms: u64) -> Instant {
-            while self.now < ms {
-                self.now = (self.now + FRAME.as_millis() as u64).min(ms);
-                m.step_at(self.start + Duration::from_millis(self.now));
-            }
-            self.start + Duration::from_millis(self.now)
-        }
-
-        /// The pointer moved to `x`, 10 down, at `ms`.
-        fn point(&mut self, m: &mut Mounted<()>, x: f32, ms: u64) {
-            self.point_at(m, x, 10.0, ms);
-        }
-
-        /// The pointer moved to `x`, `y`, at `ms`.
-        fn point_at(&mut self, m: &mut Mounted<()>, x: f32, y: f32, ms: u64) {
-            let when = self.to(m, ms);
-            m.send_at(Event::mouse_move(x, y), when);
-        }
-    }
+    use crate::stories::mounted::{Clock, Mounted};
 
     /// Two anchors side by side, 40 wide and 20 tall, each with a tooltip,
     /// and the first one's text.
