@@ -42,6 +42,7 @@ macro_rules! icons {
 }
 
 icons! {
+    AlarmClock => "alarm-clock",
     AppWindow => "app-window" @ WIDE,
     ArrowDown => "arrow-down",
     ArrowRight => "arrow-right",
@@ -79,6 +80,7 @@ icons! {
     ChevronUp => "chevron-up",
     CircleAlert => "circle-alert",
     Clipboard => "clipboard",
+    Clock => "clock",
     // Unlike the other weather icons, which stand taller: one size for all.
     Cloud => "cloud",
     CloudDrizzle => "cloud-drizzle",
@@ -119,6 +121,7 @@ icons! {
     HeadsetBatteryLow => "headset",
     HeadsetBatteryMedium => "headset",
     HeartPulse => "heart-pulse",
+    Hourglass => "hourglass",
     Image => "image",
     Keyboard => "keyboard" @ WIDE,
     KeyboardBattery => "keyboard" @ WIDE,
@@ -168,6 +171,8 @@ icons! {
     SkipForward => "skip-forward" @ WIDE,
     Snowflake => "snowflake",
     Speaker => "speaker",
+    // Lucide's `timer` draws a stopwatch: a countdown is `Hourglass`.
+    Stopwatch => "timer",
     Sun => "sun",
     Thermometer => "thermometer",
     Trash => "trash",
