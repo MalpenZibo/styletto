@@ -82,6 +82,7 @@ pub const STORIES: &[Story] = &[
     story("Composites", "List & pages", composites::list_pages),
     story("Composites", "Scrolling list", composites::scrolling_list),
     story("Composites", "Power menu", composites::power_menu),
+    story("Composites", "Plain card", composites::plain_card),
     story("Composites", "Cards", composites::cards),
     story("Composites", "Notifications", composites::notifications),
     story("Composites", "Appearance", composites::appearance),

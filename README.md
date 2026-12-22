@@ -24,7 +24,7 @@ themes and components. Every piece of it is on show in the
   that returns an `Option<Callback>`, and what it shows (a back button, a
   row's chevron) comes and goes with it. Primitives stay plain functions
   returning a container, so an app can add to them: `icon`, the text
-  styles, `centered_row`, `pressable`, `island`.
+  styles, `centered_row`, `card`, `pressable`, `island`.
 
 ## Layout
 
@@ -32,7 +32,7 @@ themes and components. Every piece of it is on show in the
 |---|---|
 | `foundations` | `tokens`, `typography`, `control`, `motion`, `icons`: the scales, the motion and the icons |
 | `theme` | `palette`, `presets`, `material`, `wallpaper`, `config`: colours by meaning, the preset themes, themes from a colour, the wallpapers read for theirs, the `[appearance]` table |
-| `primitives` | `text`, `layout`, `island`, `satellite`: plain functions an app can add to |
+| `primitives` | `text`, `layout`, `card`, `island`, `satellite`: plain functions an app can add to |
 | `components` | the components, below |
 | `words` | `KEYS`, every word a component shows, by key, with its English; `provide_translations`, and `fill`, which fills a text's `{ $name }` arguments |
 
@@ -430,6 +430,18 @@ the island leaves its shadow to the holder with `.shadow(Shadows::none())`.
 A `satellite` is such a shape: it splits off the end of its host and merges
 back. It is a strip, its corners `radius::strip`'s, as its host's at rest
 should be.
+
+## The card
+
+`primitives::card::card()` is the plain card, a surface that sets a part of
+a panel apart: a container padded by `S3`, its corners `MEDIUM`, in the
+`surface` fill, eased into a new palette. The app gives it its size, its
+layout and its children, and may set any of it again, as the fill of a
+card that takes a state's colour, or add to it, as a ring:
+
+```rust
+card().width(fill()).layout(Flex::column().spacing(size::S2.px())).child(heading("Laps"))
+```
 
 ## Icons
 
