@@ -584,7 +584,8 @@ alert)` when low is, and `Level::Good` for better than normal, a battery
 charging. `Level::hue()` is its `Hue`: success, warning or danger, none
 while normal. `level_ink` is `text` while normal, else that hue's `text`
 (in a property's closure, it follows a new palette); a card's tint and glow
-take its `fill`.
+take its `fill`, the glow fading out over `S2`, the gap a row of cards
+leaves, so it ends where the next card starts.
 
 The indicator's sets of icons are data, each icon from the value it starts
 at: `Levels::BATTERY` rounds its bars up, a bar staying while there is

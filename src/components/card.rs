@@ -55,6 +55,10 @@ pub fn stat_card(
 ) -> impl Widget {
     let t = look();
     let quiet = move || quiet_ink(t, level.get());
+    // Guido draws a shadow out to twice its blur: with half the gap a row of
+    // cards leaves, the glow ends where the next card starts, whatever the
+    // density.
+    let spread = size::S2.px() / 2.0;
     card()
         .width(fill())
         .background(t.eased(move |c| {
@@ -66,7 +70,7 @@ pub fn stat_card(
             level_fill(c, level).map_or(c.surface, |fill| fill.with_alpha(alpha))
         }))
         .shadow(motion::eased_color(move || {
-            glow::halo(level_fill(&t.colors(), level.get()), glow::MEDIUM)
+            glow::halo(level_fill(&t.colors(), level.get()), spread)
         }))
         .layout(Flex::column().spacing(size::S1.px()))
         .child(
