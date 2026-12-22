@@ -28,6 +28,7 @@ use crate::foundations::icons::{Icon, icon};
 use crate::foundations::motion;
 use crate::foundations::tokens::{icon as icon_box, radius, size, stroke};
 use crate::foundations::typography::{BODY_SMALL, LABEL_MEDIUM, MONO_SMALL, TITLE_XSMALL, Typeset};
+use crate::primitives::card::card;
 use crate::primitives::layout::centered_row;
 use crate::primitives::text::{PaletteColors, caption};
 use crate::theme::config::{Colors, UiConfig};
@@ -572,11 +573,8 @@ fn side_card(
 ) -> Container {
     let t = look();
     let w = words();
-    container()
+    card()
         .width(fill())
-        .padding(size::S3.px())
-        .corners(radius::MEDIUM.corners())
-        .background(t.eased(|c| c.surface))
         .border(
             stroke::RING,
             t.eased(move |c| {

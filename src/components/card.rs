@@ -5,8 +5,9 @@ use guido::prelude::*;
 use crate::components::level::{Level, level_ink};
 use crate::foundations::icons::{self, Icon};
 use crate::foundations::motion;
-use crate::foundations::tokens::{glow, icon as icon_box, radius, size, tint};
+use crate::foundations::tokens::{glow, icon as icon_box, size, tint};
 use crate::foundations::typography::{DISPLAY_XSMALL, LABEL_SMALL, Typeset};
+use crate::primitives::card::card;
 use crate::primitives::layout::centered_row;
 use crate::primitives::text::figure_text;
 use crate::theme::palette::Palette;
@@ -54,10 +55,12 @@ pub fn stat_card(
 ) -> impl Widget {
     let t = look();
     let quiet = move || quiet_ink(t, level.get());
-    container()
+    // Guido draws a shadow out to twice its blur: with half the gap a row of
+    // cards leaves, the glow ends where the next card starts, whatever the
+    // density.
+    let spread = size::S2.px() / 2.0;
+    card()
         .width(fill())
-        .padding(size::S3.px())
-        .corners(radius::MEDIUM.corners())
         .background(t.eased(move |c| {
             let level = level.get();
             let alpha = match level {
@@ -67,7 +70,7 @@ pub fn stat_card(
             level_fill(c, level).map_or(c.surface, |fill| fill.with_alpha(alpha))
         }))
         .shadow(motion::eased_color(move || {
-            glow::halo(level_fill(&t.colors(), level.get()), glow::MEDIUM)
+            glow::halo(level_fill(&t.colors(), level.get()), spread)
         }))
         .layout(Flex::column().spacing(size::S1.px()))
         .child(

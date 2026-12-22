@@ -5,7 +5,7 @@
 //! - [`theme`]: the colours by meaning, the themes that fill them and,
 //!   with the `serde` feature, the `[appearance]` table that picks one.
 //! - [`primitives`]: plain functions returning a container, for an app to
-//!   add to: the text styles, `centered_row`, the island.
+//!   add to: the text styles, `centered_row`, the plain card, the island.
 //! - [`components`]: closed `#[component]`s, set through their props,
 //!   slots and callbacks.
 //!

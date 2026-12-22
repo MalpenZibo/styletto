@@ -22,6 +22,7 @@ use styletto::components::toggle::toggle;
 use styletto::foundations::control::Size;
 use styletto::foundations::tokens;
 use styletto::foundations::tokens::{icon as icon_box, size as space, tile};
+use styletto::primitives::card::card;
 use styletto::primitives::island;
 use styletto::primitives::text::{caption, heading};
 use styletto::theme::config::UiConfig;
@@ -324,6 +325,42 @@ pub fn power_menu(ctx: &Ctx) -> Container {
         .child(separator())
         .child(item("Reboot", Icon::Refresh).tone(tone))
         .child(item("Shut down", Icon::Power).tone(tone))
+}
+
+/// The plain card, which sets parts of a panel apart: a setting on one, as
+/// wide as the panel, and two side by side. The app gives each its size and
+/// its layout.
+pub fn plain_card(ctx: &Ctx) -> Container {
+    let on = ctx.bool("On", true);
+    let figure = |name: &'static str, value: &'static str| {
+        card()
+            .width(fill())
+            .layout(Flex::column().spacing(space::S1.px()))
+            .child(caption(name))
+            .child(heading(value))
+    };
+    container()
+        .width(panel())
+        .layout(Flex::column().spacing(space::S2.px()))
+        .child(
+            card()
+                .width(fill())
+                .layout(centered_row(space::S2.px()).main_alignment(MainAlignment::SpaceBetween))
+                .child(
+                    container()
+                        .layout(Flex::column().spacing(space::S1.px()))
+                        .child(heading("Weekdays"))
+                        .child(caption("Monday to Friday")),
+                )
+                .child(toggle(on).on_toggle(move |v| on.set(v))),
+        )
+        .child(
+            container()
+                .width(fill())
+                .layout(Flex::row().spacing(space::S2.px()))
+                .child(figure("Alarm", "07:30"))
+                .child(figure("Snooze", "10 min")),
+        )
 }
 
 /// Cards for the panel, and the figures under the island, both coloured
