@@ -48,6 +48,17 @@ pub const TOOLTIP_DELAY_MS: u64 = 500;
 /// How long after a tooltip closes the next one shows at once, without the
 /// delay: a pointer run along a bar reads each icon in turn.
 pub const TOOLTIP_SKIP_MS: u64 = 300;
+/// How long a stepper's arrow is held before it starts repeating, the first
+/// repeat one [`HOLD_STEP_MS`] later: longer than a press, so one press is
+/// one step.
+pub const HOLD_DELAY_MS: u64 = 400;
+/// How often a held arrow steps from then on: quick, and slow enough to let
+/// go at the number wanted.
+pub const HOLD_STEP_MS: u64 = 60;
+/// How long a slider or a stepper goes on showing the steps its owner has
+/// not answered: long enough for a slow one, a backlight or another process,
+/// and past it the owner's value is believed, as where it refused a step.
+pub const ANSWER_MS: u64 = 1000;
 /// How fast a [`marquee`](crate::primitives::text::marquee) slides, in
 /// pixels a second: slow enough to read as it moves, as Android's 30.
 pub const MARQUEE_SPEED: f32 = 30.0;

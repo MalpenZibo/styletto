@@ -5,9 +5,9 @@
 use std::cell::Cell;
 
 use guido::prelude::*;
-use guido::widgets::SCROLL_PIXELS_PER_LINE;
 
 use crate::components::button::{Fill, button};
+use crate::components::wheel::Wheel;
 use crate::foundations::control::Size;
 use crate::foundations::icons::{self, Icon};
 use crate::foundations::motion;
@@ -33,22 +33,6 @@ fn inset() -> f32 {
 const STEP: f32 = 5.0;
 /// Where the mark goes, and the maximum past which it shows.
 const FULL: f32 = 100.0;
-
-/// Adds `dy` to `left`, the pixels a scroll was short of a notch, and gives
-/// the whole notches in them and the pixels short of the next. A notch is
-/// Guido's `SCROLL_PIXELS_PER_LINE`, what a classic wheel's notch scrolls,
-/// whatever sent the scroll: a touchpad's swipe steps as far as the same
-/// distance on a wheel, a high-resolution wheel's eighths once a whole notch
-/// is gathered. A scroll turning the other way drops what was left, so it
-/// answers at once.
-fn gather(left: f32, dy: f32) -> (f32, f32) {
-    let left = if left * dy < 0.0 { 0.0 } else { left };
-    let total = left + dy;
-    let notches = (total / SCROLL_PIXELS_PER_LINE).trunc();
-    // `%` is exact: what is left stays short of a notch, however large
-    // the delta.
-    (notches, total % SCROLL_PIXELS_PER_LINE)
-}
 
 /// `value` if it is a positive finite number, else `default`.
 fn positive_or(value: f32, default: f32) -> f32 {
@@ -93,31 +77,14 @@ pub fn slider(
     let hovered = create_signal(false);
     // While dragging, show where the pointer put it, not the owner's answer.
     let dragging = create_signal(None::<f32>);
-    // Likewise the wheel's steps the owner has not answered yet, in order: the
-    // last one is shown, and the next notch steps from it, not from an answer
-    // on its way.
-    let wheeled = create_signal(Vec::<f32>::new());
-    // The pixels scrolled short of a notch, kept for the next event.
-    let scrolled = create_signal(0.0_f32);
-    create_effect(move || {
-        // Rounded, as the steps are, for an owner that keeps finer levels (a
-        // backlight's) than whole percentages.
-        let v = value.get().round();
-        wheeled.update(|asks| match asks.iter().position(|&a| a == v) {
-            // A late answer: the steps asked after it still hold.
-            Some(i) => {
-                asks.drain(..=i);
-            }
-            // Anything else, a level of the owner's own or a change from
-            // outside, is believed: the next notch steps from it.
-            None => asks.clear(),
-        });
-    });
-    let held = move || wheeled.with(|asks| asks.last().copied());
+    // Likewise the wheel's steps the owner has not answered yet. Its answers
+    // are rounded, as the steps are, for an owner that keeps finer levels (a
+    // backlight's) than whole percentages.
+    let wheel = Wheel::new(move || value.get().round());
     let shown = create_memo(move || {
         dragging
             .get()
-            .or_else(held)
+            .or_else(|| wheel.held())
             .unwrap_or_else(|| value.get())
             .clamp(0.0, max.get())
     });
@@ -128,8 +95,7 @@ pub fn slider(
         let v = v.clamp(0.0, max.get_untracked()).round();
         // A press or a drag ends the wheel's run and drops a scroll short
         // of a notch.
-        wheeled.set(Vec::new());
-        scrolled.set(0.0);
+        wheel.end();
         if dragging.get_untracked() != Some(v) {
             dragging.set(Some(v));
             on_change(v);
@@ -222,12 +188,8 @@ pub fn slider(
         .layout(Flex::column().main_alignment(MainAlignment::Center))
         .on_hover(move |h| {
             hovered.set(h);
-            // Leaving ends the wheel's run: an owner that refused a step, or
-            // never answered, is believed again, and a scroll short of a
-            // notch is dropped.
             if !h {
-                wheeled.set(Vec::new());
-                scrolled.set(0.0);
+                wheel.end();
             }
         })
         .on_mouse_down(move |x, _| set(locate(x)))
@@ -238,12 +200,7 @@ pub fn slider(
         })
         .on_mouse_up(move |_, _| dragging.set(None))
         .on_scroll(move |_, dy, _| {
-            // A delta that is not a number moves nothing.
-            if !dy.is_finite() {
-                return;
-            }
-            let (notches, left) = gather(scrolled.get_untracked(), dy);
-            scrolled.set(left);
+            let notches = wheel.notches(dy);
             // Short of a notch (or sideways) nothing is asked: stepping by
             // none would still round an owner's 50.4 to 50.
             if notches == 0.0 {
@@ -252,17 +209,15 @@ pub fn slider(
             // From what is shown: a value past a maximum lowered under it
             // steps down from the maximum.
             let max = max.get_untracked();
-            let from = wheeled
-                .with_untracked(|asks| asks.last().copied())
+            let from = wheel
+                .held_untracked()
                 .unwrap_or_else(|| value.get_untracked())
                 .clamp(0.0, max);
             let next = (from - notches * step.get_untracked())
                 .clamp(0.0, max)
                 .round();
             if next != from {
-                // Held before the owner is told, so an answer given at once
-                // is seen catching up.
-                wheeled.update(|asks| asks.push(next));
+                wheel.ask(next);
                 on_change(next);
             }
         })
@@ -344,35 +299,4 @@ pub fn slider_row(
                 .child(slider(value).max(max).step(step).on_change(on_change)),
         )
         .child(tail)
-}
-
-#[cfg(test)]
-mod tests {
-    use guido::widgets::SCROLL_PIXELS_PER_LINE;
-
-    use super::gather;
-
-    #[test]
-    fn a_scroll_steps_once_for_each_notch_it_gathers() {
-        let line = SCROLL_PIXELS_PER_LINE;
-        // A classic wheel: a notch at a time.
-        assert_eq!(gather(0.0, line), (1.0, 0.0));
-        assert_eq!(gather(0.0, -line), (-1.0, 0.0));
-        // A swipe's small deltas add up, and what is short of a notch waits.
-        let mut left = 0.0;
-        let mut notches = 0.0;
-        for _ in 0..25 {
-            let (n, l) = gather(left, line / 10.0);
-            notches += n;
-            left = l;
-        }
-        assert_eq!((notches, left), (2.0, line / 2.0));
-        // A fast one moves several at once.
-        assert_eq!(gather(0.0, 3.5 * line), (3.0, 0.5 * line));
-        // However large, what is left stays short of a notch.
-        assert!(gather(0.0, 1e10).1.abs() < line);
-        // Turning back drops what was left the other way.
-        assert_eq!(gather(0.75 * line, -0.25 * line), (0.0, -0.25 * line));
-        assert_eq!(gather(-0.75 * line, line), (1.0, 0.0));
-    }
 }

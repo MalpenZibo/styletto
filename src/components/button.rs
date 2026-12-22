@@ -176,14 +176,20 @@ pub(crate) fn pill_box(size: Size) -> Container {
         .corners(radius::pill(height))
 }
 
+/// A circle as wide as `size` is tall: a button without a label, and a
+/// stepper's arrow.
+pub(crate) fn round_box(size: Size) -> Container {
+    let side = size.height();
+    container()
+        .width(side)
+        .height(side)
+        .corners(radius::pill(side))
+}
+
 /// A circle without a label, a pill with one.
 fn sized(label: Signal<String>, size: Size) -> Container {
     if label.with_untracked(String::is_empty) {
-        let side = size.height();
-        container()
-            .width(side)
-            .height(side)
-            .corners(radius::pill(side))
+        round_box(size)
     } else {
         pill_box(size)
     }

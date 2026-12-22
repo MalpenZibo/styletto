@@ -67,6 +67,7 @@ pub const STORIES: &[Story] = &[
     story("Buttons", "Bar pill", buttons::bar_pill),
     story("Inputs", "Toggle", inputs::toggle),
     story("Inputs", "Slider", inputs::slider),
+    story("Inputs", "Stepper", inputs::stepper),
     story("Inputs", "Field", inputs::field),
     story("Inputs", "Password field", inputs::password_field),
     story("Feedback", "Progress", feedback::progress),
